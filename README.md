@@ -4,7 +4,7 @@
 
 *[English below](#english)*
 
-I disegni di **Giga** ([@giga_rlt](https://www.instagram.com/giga_rlt/)) sono effimeri: nascono su un muro, una porta, un telo, e prima o poi spariscono. Sono gruppi di ossa di animali estinti, e dentro c'è una critica alla società di oggi, che in quelle ossa si riflette.
+I disegni di **Giga** ([@giga_rlt](https://www.instagram.com/giga_rlt/)) sono effimeri: nascono su un muro, una porta, un telo, e prima o poi spariscono. Sono gruppi di ossa di animali estinti.
 
 TEMPO MORTO è un'app web gratuita che porta questi disegni nello spazio: si girano, si avvicinano e si attraversano a mani nude, davanti alla webcam, dal telefono o dal computer. Ogni opera sta davanti a una copia 3D del posto in cui è nata: le piastrelle di una cucina, la porta blu di un'officina, un telo appeso di notte nel bosco, un muro di cemento sotto una recinzione.
 
@@ -26,11 +26,19 @@ Niente da installare, nessun account, nessun caricamento: l'immagine della webca
 | 🤘 corna (tenute) | altra opera |
 | ✊ pugno (tenuto) | rimette tutto a posto |
 
+### 🎨 Prendi una bomboletta
+Dopo qualche secondo il muro diventa tuo (oppure premi **SPRAY**): dipingi sopra il disegno con le mani, il mouse o le dita.
+La vernice resta sul tuo dispositivo e la ritrovi quando torni. **PULISCI MURO** la toglie. Quello che spruzzi sul disegno finisce sulle sue ossa in 3D.
+
+**▶ ARCADE:** 60 secondi, techno a 152 bpm. Riempi i cerchi prima che si chiudano, tieni la combo, non toccare la sirena. Sei un TOY, un WRITER o un KING?
+
+**MUSICA** (`N`): CHILL, ARCADE oppure spenta. È generata dal vivo dal browser: nessun file, nessun campione.
+
 Senza webcam? Ogni gesto è anche un pulsante in basso; trascina per ruotare, rotella o pizzico per lo zoom.
 Tasti: `L` strato · `P` colori · `M` opera · `W` muro · `G` gesti · `R` reset · frecce · spazio = pausa.
 **TESTA**: la vista segue la tua testa, come se lo schermo fosse una finestra (`H` la spegne).
 **Poca luce?** L'app se ne accorge e ripulisce l'immagine prima di cercare le mani.
-**REC** registra un video dello schermo, **FOTO** salva un'immagine, **AUDIO** fa reagire la scansione alla musica.
+**REC** registra un video dello schermo, **FOTO** salva un'immagine, **MICROFONO** fa reagire la scansione alla musica che hai intorno.
 
 **Strati:** **REALE** (il disegno di Giga, con i suoi colori e i suoi segni) · **SPECCHIO** (cromo liquido che riflette il posto in cui vive l'opera) · **CONTORNO** (linee come su una mappa) · **PUNTI** (nuvola di punti).
 **Colori:** REALE usa la tavolozza di ogni disegno; VIOLA, NEON BLU NOTTE, ROSSO E BIANCO, VERDE ACIDO, BIANCO E NERO ridipingono tutto, muro compreso.
@@ -45,16 +53,17 @@ Tasti: `L` strato · `P` colori · `M` opera · `W` muro · `G` gesti · `R` res
 ## Le opere
 | Opera | Da dove viene |
 |---|---|
-| DINO BLU | muro, 2025 |
-| COLONNA, COSTATO | *Avanzi* 2/3 e 3/3, dipinti sulle piastrelle di una cucina |
-| OSSA BLU | combo con [@progettobrick](https://www.instagram.com/progettobrick/) sulla porta di un'officina |
-| ANCHILOSAURO, ANCHILO + INCHIOSTRO | disegno 100×70: uno scheletro grigio e realistico, con le linee nere di Giga su un foglio sopra |
-| TESTA DI DINO 1 | la prima di tre teste dipinte su un telo con [@tenpone](https://www.instagram.com/tenpone/) |
+| BLUE DINO | muro, 2025 |
+| SPINE, RIBCAGE | *Avanzi* 2/3 e 3/3, dipinti sulle piastrelle di una cucina |
+| BLUE BONES | combo con [@progettobrick](https://www.instagram.com/progettobrick/) sulla porta di un'officina |
+| ANKYLOSAURUS, ANKYLO + INK | disegno 100×70: uno scheletro grigio e realistico, con le linee nere di Giga su un foglio sopra |
+| DINO HEAD 1 | la prima di tre teste dipinte su un telo con [@tenpone](https://www.instagram.com/tenpone/) |
 
 ## Crediti
 - **Disegni, murales e modelli 3D ricavati da essi: © Giga ([@giga_rlt](https://www.instagram.com/giga_rlt/))**, condivisi con il consenso di Giga per questa app. **Non** hanno una licenza libera: non riutilizzarli, venderli o ridistribuirli. Foto dei muri: dai post di Giga.
 - App: [@zen_for_tv](https://www.instagram.com/zen_for_tv/) x [@pixels_smoothies](https://www.instagram.com/pixels_smoothies/), Torino.
 - Il primo gioco per [@tuneli_touring_club](https://www.instagram.com/tuneli_touring_club/). Grazie a [@mostrocollettivo](https://www.instagram.com/mostrocollettivo/).
+- Font: [BoldPixels](https://yukipixels.itch.io/boldpixels) di YukiPixels (CC BY-SA 4.0).
 - Librerie e note tecniche: nella parte in inglese.
 
 TEMPO MORTO è gratis. Se ti piace, puoi offrirmi un caffè: [ko-fi.com/zenfortv](https://ko-fi.com/zenfortv)
@@ -66,7 +75,7 @@ TEMPO MORTO è gratis. Se ti piace, puoi offrirmi un caffè: [ko-fi.com/zenfortv
 
 **A mirror of the dead time we live in.** In Italian *tempo morto* is empty, wasted time; word for word, it is "dead time".
 
-The drawings of **Giga** ([@giga_rlt](https://www.instagram.com/giga_rlt/)) are ephemeral: they are born on a wall, a door, a cloth, and sooner or later they disappear. They are groups of bones of extinct animals, and inside them is a critique of today's society, which is reflected in those bones.
+The drawings of **Giga** ([@giga_rlt](https://www.instagram.com/giga_rlt/)) are ephemeral: they are born on a wall, a door, a cloth, and sooner or later they disappear. They are groups of bones of extinct animals.
 
 TEMPO MORTO is a free web app that brings these drawings into space: you turn them, get close and go through them with your bare hands, in front of the camera, on a phone or a computer. Each piece stands in front of a 3D copy of the place where it was born.
 
@@ -87,12 +96,20 @@ Nothing to install, no account, no upload: the camera picture is analysed on you
 | 🤘 rock (hold) | next piece |
 | ✊ fist (hold) | reset the view |
 
+### 🎨 Grab a can
+After a few seconds the wall is yours (or press **SPRAY**): paint over the drawing with your hands, the mouse or your fingers.
+The paint stays on your device and is still there when you come back. **CLEAN WALL** removes it. What you spray over the drawing ends up on its 3D bones.
+
+**▶ ARCADE:** 60 seconds, techno at 152 bpm. Fill the rings before they close, keep the combo, don't touch the siren. Are you a TOY, a WRITER or a KING?
+
+**MUSIC** (`N`): CHILL, ARCADE or off. The browser makes it live: no files, no samples.
+
 No camera, or just trying it out? Every hand sign is also a button at the bottom of the screen; drag to rotate, wheel / pinch to zoom.
 The app opens in Italian: **ENGLISH** at the top right switches it (or add `?en` to the link).
 Keys: `L` layer · `P` colours · `M` piece · `W` wall · `G` gestures · `R` reset · arrows · space = pause.
 **HEAD**: the view follows your head, so the screen works like a window: lean left or right to look behind the piece (`H` turns it off).
 **Bad light?** The app notices a dark or grainy webcam picture and repairs it before looking for your hands. A good camera is left alone.
-**REC** records a video of the screen, **SNAP** saves a picture, **AUDIO** makes the scan react to the music around you.
+**REC** records a video of the screen, **SNAP** saves a picture, **MIC** makes the scan react to the music around you.
 
 #### Layers
 - **REAL** (the app opens here): Giga's drawing itself, with its real colours and strokes, projected onto the 3D piece.
@@ -147,6 +164,7 @@ Run it locally: any static server works, e.g. `python -m http.server` in this fo
 
 
 ### Credits and licences
+- **Font:** [BoldPixels](https://yukipixels.itch.io/boldpixels) by YukiPixels (@YukiPixels), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), file unchanged.
 - **Drawings, murals and the 3D models made from them: © Giga ([@giga_rlt](https://www.instagram.com/giga_rlt/))**, shared with Giga's blessing for this app. They are **not** under an open licence: please don't reuse, sell or redistribute them. Collaborations: [@progettobrick](https://www.instagram.com/progettobrick/) (blue bones), [@tenpone](https://www.instagram.com/tenpone/) (the cloth with the dinosaur heads).
 - Wall photos: from Giga's posts.
 - App: [@zen_for_tv](https://www.instagram.com/zen_for_tv/) x [@pixels_smoothies](https://www.instagram.com/pixels_smoothies/), Torino.

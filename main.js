@@ -10,6 +10,8 @@ import { Hands, toScreen, toCursor } from './hands.js';
 import { Head } from './head.js';
 import { Eye } from './eye.js';
 import { Cross, CANS, CAPS } from './cross.js';
+import { Sound, TRACKS } from './sound.js';
+import { Arcade } from './arcade.js';
 import { t as tr, put, setLang, lang } from './lang.js';
 
 const $ = (id) => document.getElementById(id);
@@ -191,7 +193,8 @@ function fitWall(dt) {
   if (headOn()) lookFromHead(0, 0, 0, 1.3, true);
 }
 
-// ---------- CROSSING: the easter egg. After a full tour of the pieces the app asks "wanna cross?"; yes = the wall becomes
+// ---------- CROSSING: spray on the walls. Offered a few seconds after the start (the best toy must not hide), then after every full tour;
+// the SPRAY button is always there. Seeing every piece once unlocks the RAINBOW can. Yes = the wall becomes
 // a point cloud to spray on. Only moving / zooming the wall and the can work there, everything else is locked.
 const cross = new Cross(isMobile ? 768 : 1024);
 const CROSS_N = isMobile ? 420 : 700;
@@ -199,19 +202,25 @@ let crossGeo = null, crossBack = null, normalGeo = wallPts.geometry;
 const pan = { x: 0, y: 0, tx: 0, ty: 0 };
 const crossWall = { x: 0, y: 0, z: WALL_Z, w: 1, h: 1, ref: 0.5, amount: 0, depth: null };
 const TAN = Math.tan(THREE.MathUtils.degToRad(19)) * 2;      // view height per unit of distance (38 degree lens)
-const seen = new Set();
-let askTimer = 0;
+const keep = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('tempo-morto-' + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('tempo-morto-' + k, JSON.stringify(v)); } catch { /* private window */ } } };
+const seen = new Set(), found = new Set(keep.get('seen', []));      // this tour / ever
+const own = () => models.filter((m) => !m.blobUrl), rainbow = () => models.length && own().every((m) => found.has(m.file));
+let askTimer = 0, offered = false;
+function offerCan() { if (offered || state.cross || asking()) return; offered = true; $('ask').classList.add('show'); }
 const asking = () => $('ask').classList.contains('show');
 function tourStep(file) {
   if (state.cross) return;
-  seen.add(file);
+  const had = rainbow(); seen.add(file);
+  if (own().some((m) => m.file === file)) { found.add(file); keep.set('seen', [...found]); }
+  $('lblSeen').textContent = own().filter((m) => found.has(m.file)).length + '/' + own().length;
+  if (!had && rainbow()) { cross.can = CANS.length - 1; syncCross(); setTimeout(() => { toast('RAINBOW CAN UNLOCKED', 2600); sound?.good(5); }, 1300); }
   if (asking() || askTimer || !models.every((m) => m.blobUrl || seen.has(m.file))) return;
   askTimer = setTimeout(() => { askTimer = 0; $('ask').classList.add('show'); }, 2500);   // let the last piece be seen first
 }
 function answerCross(yes) {
   if (!asking()) return;
   $('ask').classList.remove('show'); seen.clear(); seen.add(models[state.model].file);     // another full tour asks again
-  if (yes) enterCross(); else toast('RESPECT');
+  offered = true; if (yes) enterCross(); else toast('RESPECT');
 }
 function enterCross() {
   crossBack = { tool: state.tool, camBg: state.camBg };
@@ -223,30 +232,51 @@ function enterCross() {
   body.classList.add('cross');
   barNames('BACK', 'WALL');
   for (const g of ['palm', 'fist']) gestEls[g].classList.add('locked');
-  setTool('spray'); syncCross(); syncButtons(); toast('CROSSING', 2500);
+  offered = true; clearTimeout(askTimer); askTimer = 0;
+  setTool('spray'); syncCross(); syncButtons(); sound?.rattle(); toast('CROSSING', 2500);
+  const e = wallU.map.value; cross.wall(models[state.model].wall || '_concrete', e?.userData.aspect || 1).ready.then(() => { if (state.cross && cross.cur?.old) toast('YOUR PAINT IS STILL HERE', 2500); });
   hintOff = false; $('crosshint').classList.add('show');      // goes away once the first paint is on the wall
 }
 function exitCross() {
   if (!state.cross) return;
+  endRound(); $('result').classList.remove('show'); cross.save(); undoOff(); syncPaint();
   state.cross = false; state.camBg = crossBack.camBg; applyPalette(); view.tZoom = 1;
   wallPts.geometry = normalGeo; pivot.visible = true; wallU.uCross.value = 0; wallU.uShadowK.value = 0.55;
   if (hands) hands.crossing = false;
-  cross.strokes = {}; mouseSpray = null;
+  cross.strokes = {}; cross.at = {}; mouseSpray = null; sound?.spray(0, 0);
   for (const r of reticles) r.style.display = 'none';
   body.classList.remove('cross'); $('crosshint').classList.remove('show');
   barNames('LAYER', 'MODEL');
   document.querySelectorAll('.g.locked').forEach((e) => e.classList.remove('locked'));
   par.x = par.y = 0; view.lastTouch = performance.now();
   buildLayer(); setTool(crossBack.tool); syncButtons(); toast('SCAN');
+  skin(models[state.model], true);
 }
 const barNames = (thumb, rock) => { put(document.querySelector('.g[data-g=thumb] i'), thumb); put(document.querySelector('.g[data-g=rock] i'), rock); };
 function syncCross() {
   document.documentElement.style.setProperty('--can', CANS[cross.can].hex);
   put($('lblCan'), CANS[cross.can].name); put($('lblCap'), CAPS[cross.cap].name);
 }
-function nextCan() { cross.can = (cross.can + 1) % CANS.length; syncCross(); toast(CANS[cross.can].name); }
+function nextCan() { cross.can = (cross.can + 1) % CANS.length; if (CANS[cross.can].secret && !rainbow()) cross.can = 0; syncCross(); sound?.rattle(); toast(CANS[cross.can].name); }
+// CLEAN WALL: for 7 seconds the same button brings the paint back. CLEAN ALL (outside the spray) asks a second press
+let undoT = 0, sureT = 0;
+const undoOff = () => { clearTimeout(undoT); undoT = 0; cross.before = null; put($('lblClean'), 'CLEAN WALL'); };
+function cleanWall() {
+  if (game.run) return;
+  if (undoT) { cross.undo(); undoOff(); return toast('PAINT IS BACK'); }
+  cross.clean(); if (!cross.before) return toast('ALREADY CLEAN');
+  toast('CLEAN'); put($('lblClean'), 'UNDO'); undoT = setTimeout(undoOff, 7000);
+}
+const sureOff = () => { clearTimeout(sureT); sureT = 0; put($('lblCleanAll'), 'CLEAN ALL WALLS'); };
+async function cleanAll() {
+  if (!sureT) { put($('lblCleanAll'), 'SURE?'); sureT = setTimeout(sureOff, 4000); return; }
+  sureOff(); await cross.cleanAll(); for (const t of skins.values()) t.dispose(); skins.clear();
+  const m = models[state.model]; uniforms.uReal.value = m.real ? realTex.get(m.real) : null; toast('ALL WALLS CLEAN'); syncPaint();
+}
+const syncPaint = async () => body.classList.toggle('haspaint', await cross.painted());
 function nextCap() { cross.cap = (cross.cap + 1) % CAPS.length; syncCross(); toast(CAPS[cross.cap].name + ' CAP'); }
 function nextCrossWall() {      // next piece painted on a different wall
+  if (game.run) return; cross.save(); undoOff();
   let i = state.model;
   do i = (i + 1) % models.length; while (i !== state.model && models[i].wall === models[state.model].wall);
   Object.assign(pan, { tx: 0, ty: 0 }); view.tZoom = 1;
@@ -255,10 +285,11 @@ function nextCrossWall() {      // next piece painted on a different wall
 // screen pixels -> wall units at the current zoom
 const crossUnit = () => (camera.position.z - WALL_Z) * TAN / innerHeight;
 function movePan(dx, dy) {
+  if (game.run) return;
   const u = crossUnit(), lx = crossWall.w * 0.45, ly = crossWall.h * 0.45;
   pan.tx = THREE.MathUtils.clamp(pan.tx - dx * u, -lx, lx); pan.ty = THREE.MathUtils.clamp(pan.ty + dy * u, -ly, ly);
 }
-const zoomCross = (k) => { view.tZoom = THREE.MathUtils.clamp(view.tZoom * k, 0.35, 1.7); };
+const zoomCross = (k) => { if (!game.run) view.tZoom = THREE.MathUtils.clamp(view.tZoom * k, 0.35, 1.7); };
 function fitCross(dt) {
   const k = Math.min(1, dt * 9);
   pan.x += (pan.tx - pan.x) * k; pan.y += (pan.ty - pan.y) * k;
@@ -279,7 +310,8 @@ function fitCross(dt) {
   wallU.uPaint.value = cross.use(models[state.model].wall || '_concrete', a);
   if (mouseSpray) cross.spray('mouse', mouseSpray.x, mouseSpray.y, CAPS[cross.cap].r, camera, crossWall);
   if (!hintOff && Object.keys(cross.strokes).length) { hintOff = true; setTimeout(() => $('crosshint').classList.remove('show'), 1500); }
-  cross.tick(dt);
+  cross.tick(dt); playRound(dt);
+  sound?.spray(Object.keys(cross.strokes).length, CAPS[cross.cap].r);
 }
 let mouseSpray = null, hintOff = true;
 const reticles = [$('reticle'), $('reticle2')];
@@ -300,14 +332,110 @@ function crossGestures(list, now) {
     canAt[h.side] = p;
     const r = CAPS[cross.cap].r * THREE.MathUtils.clamp(THREE.MathUtils.mapLinear(h.size, 0.12, 0.38, 1.7, 0.6), 0.6, 1.7);
     showCan(i, p.x, p.y, r);
+    const b = h.gesture === 'spray' && document.elementFromPoint(p.x, p.y)?.closest('.aim');      // spray a button = press it
+    if (aimed(h.side, b, now) || (h.gesture === 'spray' && $('result').classList.contains('show'))) { cross.stop(h.side); return; }
     if (h.gesture === 'spray') cross.spray(h.side, p.x, p.y, r, camera, crossWall); else cross.stop(h.side);
   });
   for (const h of list) {
     const ms = { victory: 450, rock: 600, thumb: 900 }[h.gesture];
-    if (!ms || h.st.fired || now - h.st.since < ms) continue;
+    if (!ms || h.st.fired || now - h.st.since < ms || game.run) continue;
     h.st.fired = true;
     if (h.gesture === 'victory') nextCan(); else if (h.gesture === 'rock') nextCrossWall(); else { exitCross(); return; }
   }
+}
+
+// a button under a spraying hand fills up, then clicks
+const aims = {};
+function aimed(side, el, now) {
+  const a = aims[side];
+  if (a && a.el !== el) { a.el.style.removeProperty('--p'); delete aims[side]; }
+  if (!el) return false;
+  const s = aims[side] ||= { el, t: now }, p = (now - s.t) / 600; el.style.setProperty('--p', Math.min(1, p));
+  if (p >= 1 && !s.done) { s.done = true; el.style.removeProperty('--p'); el.click(); }
+  return true;
+}
+
+// ---------- ARCADE: 60 seconds, rings to fill (arcade.js has the rules, here is what you see and hear)
+const ringEls = new Map();
+let record = keep.get('record', 0), musicBack = null;
+const wallAt = (u, v) => ({ x: (u - 0.5) * crossWall.w, y: (v - 0.5) * crossWall.h });
+const ringR = () => Math.max(0.22, 44 * crossUnit()) * (hands && state.gestures ? 1.4 : 1);
+const game = new Arcade((others) => {
+  const [x0, y0, x1, y1] = wall.userData.paint, r = ringR();
+  for (let i = 0; i < 50; i++) {
+    const u = THREE.MathUtils.lerp(Math.max(0.02, x0 - 0.12), Math.min(0.98, x1 + 0.12), Math.random()), v = 1 - THREE.MathUtils.lerp(Math.max(0.02, y0 - 0.1), Math.min(0.98, y1 + 0.1), Math.random());
+    const s = cross.toScreen(u, v, camera, crossWall), a = wallAt(u, v);
+    if (s.x < innerWidth * 0.1 || s.x > innerWidth * 0.9 || s.y < innerHeight * 0.2 || s.y > innerHeight * 0.76) continue;
+    if (others.every((o) => { const b = wallAt(o.u, o.v); return Math.hypot(a.x - b.x, a.y - b.y) > r * 2.3; })) return { u, v };
+  }
+}, (what, g) => {
+  if (what === 'count') { sound?.count(false); toast(String(g), 700); }
+  else if (what === 'go') { sound?.count(true); toast('GO', 600); }
+  else if (what === 'hit') { cross.splat(g.u, g.v, ringR() * 1.15, crossWall, CANS[g.id % 7].hex); sound?.good(game.combo); pop(g, '+' + g.pts, 'win'); }
+  else if (what === 'miss') { sound?.bad(); pop(g, tr('LATE'), 'lose'); }
+  else if (what === 'siren') { sound?.siren(); pop(g, tr('BUSTED') + ' -3s', 'lose'); }
+  else if (what === 'end') { endRound(); showResult(g); }
+});
+function pop(g, text, cls) {
+  const s = cross.toScreen(g.u, g.v, camera, crossWall), e = document.createElement('div');
+  e.className = 'pop ' + cls; e.textContent = text; e.style.left = s.x + 'px'; e.style.top = s.y + 'px';
+  $('rings').append(e); setTimeout(() => e.remove(), 700);
+}
+function startRound() {
+  if (!state.cross || game.run) return;
+  $('result').classList.remove('show'); $('crosshint').classList.remove('show'); hintOff = true;
+  Object.assign(pan, { tx: 0, ty: 0 }); view.tZoom = 1; setTool('spray'); toast('');
+  body.classList.add('playing'); game.start();
+  if (sound && sound.track !== 'OFF') { musicBack ??= sound.track; sound.play('ARCADE'); }
+}
+function endRound() {
+  game.stop(); body.classList.remove('playing'); for (const e of ringEls.values()) e.remove(); ringEls.clear(); cross.save();
+  if (sound) { sound.level = 0; if (musicBack) sound.play(musicBack, 1.5); } musicBack = null;
+}
+function showResult(r) {
+  const best = r.score > record; if (best) { record = r.score; keep.set('record', record); }
+  $('rScore').textContent = r.score.toLocaleString(lang.now); put($('rRank'), r.rank);
+  $('rBest').textContent = best ? tr('NEW RECORD') : tr('RECORD') + ' ' + record.toLocaleString(lang.now);
+  $('rInfo').textContent = `${r.hits}/${r.all} · COMBO ${r.top}`;
+  mouseSpray = null; cross.stop('mouse'); $('result').classList.add('show');
+}
+function playRound(dt) {
+  if (!game.run) return;
+  const r = ringR();
+  game.tick(dt, Object.values(cross.at).map((h) => wallAt(h.u, h.v)), wallAt, r);
+  if (!game.run) return;
+  if (sound) sound.level = game.level;
+  $('gTime').textContent = Math.ceil(game.left); $('gScore').textContent = game.score.toLocaleString(lang.now); $('gCombo').textContent = game.combo > 1 ? '×' + game.combo : '';
+  $('game').classList.toggle('hurry', game.left <= 10);
+  const live = new Set(game.rings.map((g) => g.id));
+  for (const [id, e] of ringEls) if (!live.has(id)) { e.remove(); ringEls.delete(id); }
+  for (const g of game.rings) {
+    let e = ringEls.get(g.id);
+    if (!e) { e = document.createElement('div'); e.className = 'ring' + (g.siren ? ' siren' : ''); e.style.setProperty('--c', CANS[g.id % 7].hex); e.innerHTML = '<i></i><b></b>'; if (g.siren) { e.insertAdjacentHTML('beforeend', '<em>🚨</em>'); sound?.count(false); } $('rings').append(e); ringEls.set(g.id, e); }
+    const s = cross.toScreen(g.u, g.v, camera, crossWall);
+    e.style.transform = `translate(${s.x}px, ${s.y}px)`; e.style.setProperty('--r', r / crossUnit() + 'px'); e.style.setProperty('--life', g.life); e.style.setProperty('--fill', Math.min(1, g.fill));
+  }
+}
+
+// ---------- PAINT THE BONES: what you sprayed over the drawing becomes the skin of the 3D piece. "skin" in models.json (tools/make_skins.py) says
+// where the piece's picture sits in the wall photo; without it a piece keeps its own colours
+const skins = new Map(), picture = async (u) => { const i = new Image(); i.src = u; await i.decode(); return i; };
+async function skin(m, tell) {
+  if (!m?.skin) return;
+  try {
+    const [real, photo] = await Promise.all([picture('real/' + m.real), picture('walls/' + m.wall)]), w = cross.wall(m.wall, photo.width / photo.height);
+    await w.ready;
+    const [a, b, k, d2, e, f] = m.skin, W = w.c.width, H = w.c.height, c = document.createElement('canvas'); c.width = real.width; c.height = real.height;
+    const x = c.getContext('2d'); // photo -> the piece's own picture: the inverse of m.skin, in pixels
+    x.setTransform(new DOMMatrix([a * W / c.width, b * H / c.width, k * W / c.height, d2 * H / c.height, e * W, f * H]).inverse()); x.drawImage(w.c, 0, 0); x.setTransform(1, 0, 0, 1, 0, 0);
+    const d = x.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 64) if (d[i] > 60) n++;
+    x.globalCompositeOperation = 'destination-over'; x.drawImage(real, 0, 0);
+    skins.get(m.file)?.dispose(); skins.delete(m.file);
+    if (n > d.length / 64 * 0.01) { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; skins.set(m.file, t); }
+    if (models[state.model] !== m) return;
+    uniforms.uReal.value = skins.get(m.file) || realTex.get(m.real);
+    if (tell && skins.has(m.file)) { state.layer = LAYERS.findIndex((l) => l.real); buildLayer(); view.tYaw += Math.PI * 2; view.lastTouch = performance.now(); toast('YOUR PAINT IS ON THE BONES', 2600); sound?.good(7); }
+  } catch (e) { console.error('skin', e); }
 }
 
 const composer = new EffectComposer(renderer);
@@ -459,7 +587,8 @@ function buildLayer() {
 const realTex = new Map();
 function setReal(m, geo) {
   if (m.real && !realTex.has(m.real)) realTex.set(m.real, loadTex('real/' + m.real, true));
-  uniforms.uReal.value = m.real ? realTex.get(m.real) : null;
+  uniforms.uReal.value = m.real ? skins.get(m.file) || realTex.get(m.real) : null;
+  if (m.skin && !skins.has(m.file)) skin(m);      // paint of an earlier visit
   uniforms.uRealOn.value = m.real ? 1 : 0;
   const r = geo.userData.real;
   uniforms.uRealMat.value.copy(r.mat); uniforms.uRealMin.value.copy(r.lo); uniforms.uRealMax.value.copy(r.hi);
@@ -499,7 +628,9 @@ const actions = {
   gestures: () => toggleGestures(), cambg: () => toggleCamBg(), mic: () => toggleMic(), head: () => toggleHead(),
   rec: () => toggleRec(), shot: () => { wantShot = true; },
   crossyes: () => answerCross(true), crossno: () => answerCross(false), crossexit: () => exitCross(),
-  crosscan: () => nextCan(), crosscap: () => nextCap(), crosswall: () => nextCrossWall(), crossclean: () => { cross.clean(); toast('CLEAN'); },
+  crosscan: () => nextCan(), crosscap: () => nextCap(), crosswall: () => nextCrossWall(), crossclean: () => cleanWall(), cleanall: () => cleanAll(),
+  spray: () => enterCross(), arcade: () => startRound(), stopround: () => { endRound(); toast('STOP'); }, free: () => $('result').classList.remove('show'),
+  music: () => { initSound(); if (!sound || game.run) return; const t = TRACKS[(TRACKS.indexOf(sound.track) + 1) % TRACKS.length]; sound.play(t); keep.set('music', t); syncButtons(); toast(tr('MUSIC') + ' ' + tr(t)); },
   wall: () => { state.wallMode = (state.wallMode + 1) % WALL_MODES.length; syncButtons(); toast(tr('WALL') + ' ' + tr(WALL_MODES[state.wallMode])); },
 };
 document.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); actions[b.dataset.act](); }));
@@ -507,8 +638,11 @@ document.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click
 addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (asking()) { if (k === 'y' || k === 'enter') answerCross(true); else if (k === 'n' || k === 'escape') answerCross(false); return; }
+  if (k === 'n') return actions.music();
   if (state.cross) {
-    if (k === 'escape') exitCross(); else if (k === 'p') nextCan(); else if (k === 'c') nextCap(); else if (k === 'm') nextCrossWall();
+    if (game.run) { if (k === 'escape') actions.stopround(); else if (k === 'c') nextCap(); return; }
+    if ($('result').classList.contains('show') && (k === 'escape' || k === 'enter' || k === ' ')) { e.preventDefault(); return k === 'escape' ? actions.free() : startRound(); }
+    if (k === 'a') startRound(); else if (k === 'x') cleanWall(); else if (k === 'escape') exitCross(); else if (k === 'p') nextCan(); else if (k === 'c') nextCap(); else if (k === 'm') nextCrossWall();
     else if (k === 'g') toggleGestures(); else if (k === 'h') toggleHead(); else if (k === 'r') { head?.recentre(); pan.tx = pan.ty = 0; view.tZoom = 1; }
     return;
   }
@@ -528,7 +662,7 @@ addEventListener('keydown', (e) => {
 const ptrs = new Map();
 let pinchStart = 0, zoomStart = 1;
 canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); view.lastTouch = performance.now();
-  if (state.cross) { cross.stop('mouse'); mouseSpray = state.tool === 'spray' && ptrs.size === 1 ? { x: e.clientX, y: e.clientY } : null; } });
+  if (state.cross) { $('result').classList.remove('show'); cross.stop('mouse'); mouseSpray = state.tool === 'spray' && ptrs.size === 1 ? { x: e.clientX, y: e.clientY } : null; } });
 const lift = (e) => { ptrs.delete(e.pointerId); mouseSpray = null; cross.stop('mouse'); if (ptrs.size < 2) pinchStart = 0; };
 canvas.addEventListener('pointerup', lift);
 canvas.addEventListener('pointercancel', lift);
@@ -609,6 +743,8 @@ document.querySelectorAll('.g').forEach((el) => el.addEventListener('click', (e)
   e.stopPropagation();
   const g = el.dataset.g;
   if (asking()) return g === 'thumb' ? answerCross(true) : g === 'fist' ? answerCross(false) : undefined;
+  if (g === 'spray' && !state.cross) return enterCross();
+  if (game.run) return;
   if (state.cross) {
     if (el.classList.contains('locked')) return toast('LOCKED WHILE CROSSING');
     if (g === 'victory') nextCan(); else if (g === 'thumb') exitCross(); else if (g === 'rock') nextCrossWall(); else if (g === 'sphere') setTool(state.tool === 'rotate' ? 'zoom' : 'rotate'); else setTool('spray');
@@ -655,6 +791,7 @@ function toggleCamBg() {
 function syncButtons() {
   body.classList.toggle('gestures', state.gestures);
   body.classList.toggle('cambg', state.camBg);
+  put($('lblMusic'), sound?.track || keep.get('music', 'CHILL')); $('btnMusic').classList.toggle('on', !!sound && sound.track !== 'OFF');
   $('lblGest').textContent = state.gestures ? 'ON' : 'OFF';
   $('btnGest').classList.toggle('on', state.gestures);
   $('btnCamBg').querySelector('b').textContent = state.camBg ? 'ON' : 'OFF';
@@ -770,6 +907,16 @@ function handleGestures(now) {
   }
 }
 
+// ---------- music + spray sound: made live by sound.js, starts with the first click (browsers want one)
+let sound = null;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function initSound() {
+  if (sound) { if (sound.ctx.state === 'suspended' && !document.hidden) sound.ctx.resume(); return; }
+  try { sound = new Sound(); sound.ctx.resume(); sound.play(TRACKS.includes(keep.get('music', 'CHILL')) ? keep.get('music', 'CHILL') : 'CHILL'); cross.ondrip = () => sound.drip(); syncButtons(); } catch (e) { sound = null; console.error('sound', e); }
+}
+addEventListener('pointerdown', initSound, true); addEventListener('keydown', initSound, true);
+document.addEventListener('visibilitychange', () => { if (sound) document.hidden ? sound.ctx.suspend() : sound.ctx.resume(); });
+
 // ---------- audio
 let audio = null;
 async function toggleMic() {
@@ -785,7 +932,12 @@ async function toggleMic() {
   syncButtons();
 }
 function readAudio() {
-  if (!audio) return;
+  if (!audio) {      // no microphone: the piece moves with our own kick
+    if (!sound) return;
+    sound.tick(); sound.kick *= 0.88; const v = calm ? 0 : sound.kick * (sound.track === 'ARCADE' ? 0.6 : 0.2);
+    uniforms.uAudio.value = v; document.documentElement.style.setProperty('--kick', calm ? 0 : sound.kick.toFixed(2)); return;
+  }
+  if (sound) sound.tick();
   audio.an.getByteFrequencyData(audio.buf);
   let s = 0; for (let i = 1; i < 12; i++) s += audio.buf[i];   // low end ≈ kick + bass
   const lvl = s / (11 * 255);
@@ -805,10 +957,12 @@ const stamp = () => new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
 function toggleRec() {
   const btn = $('btnRec');
   if (rec) { rec.stop(); return; }
-  const types = ['video/mp4;codecs=avc1', 'video/webm;codecs=vp9', 'video/webm'];
+  const music = sound && sound.track !== 'OFF' ? sound.tap() : null;
+  const types = music ? ['video/mp4;codecs=avc1,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm'] : ['video/mp4;codecs=avc1', 'video/webm;codecs=vp9', 'video/webm'];
   const mimeType = types.find((t) => MediaRecorder.isTypeSupported(t)) || '';
   const chunks = [];
-  rec = new MediaRecorder(canvas.captureStream(30), { mimeType, videoBitsPerSecond: 12e6 });
+  const pics = canvas.captureStream(30); if (music) pics.addTrack(music);
+  rec = new MediaRecorder(pics, { mimeType, videoBitsPerSecond: 12e6 });
   rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   rec.onstop = () => {
     download(new Blob(chunks, { type: rec.mimeType }), `tempo-morto-${stamp()}.${rec.mimeType.includes('mp4') ? 'mp4' : 'webm'}`);
@@ -826,7 +980,7 @@ function hud(now) {
   const g = current?.geo;
   const verts = g ? g.attributes.position.count : 0;
   const y = uniforms.uSlice.value;
-  const row = (k, v) => tr(k).padEnd(9) + v, signs = hands && state.gestures ? hands.gesture.split(' + ').map((x) => tr(x.toUpperCase())).join(' + ') : '—';
+  const row = (k, v) => tr(k) + '\t' + v, signs = hands && state.gestures ? hands.gesture.split(' + ').map((x) => tr(x.toUpperCase())).join(' + ') : '—';
   if (state.cross) {
     $('readout').textContent = [row('MODE', tr('CROSSING')), row('COLOUR', tr(CANS[cross.can].name)), row('CAP', tr(CAPS[cross.cap].name)), row('ZOOM', (1 / view.zoom).toFixed(2) + 'x'), row('HAND', signs), row('FPS', fps.toFixed(0))].join('\n');
     return;
@@ -887,7 +1041,7 @@ async function boot() {
   resize(); addEventListener('resize', resize);
   setPalette(PALETTES[0]); nextPalette(0);
   models = await (await fetch('models/models.json')).json();
-  await showModel(0);
+  await showModel(0); syncPaint();
   toast('');
   frame();
   $('startCam').onclick = async () => {
@@ -896,9 +1050,11 @@ async function boot() {
     catch (e) { console.error(e); $('introMsg').textContent = tr('Camera not available') + ' (' + (e.name || e.message) + '). ' + tr('You can still use mouse or touch.'); }
   };
   $('startNoCam').onclick = () => $('intro').classList.add('hide');
+  // the can is offered 12 s after the start, while the first piece is still on
+  new MutationObserver((_, o) => { if (!$('intro').classList.contains('hide')) return; o.disconnect(); setTimeout(offerCan, 12000); }).observe($('intro'), { attributes: true });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 boot();
 
 // small hook for testing
-window.gigascan = { state, view, nextLayer, nextPalette, nextModel, setTool, layers: LAYERS, palettes: PALETTES, camera, get eye() { return eye; }, get head() { return head; }, set head(h) { head = h; }, get hands() { return hands; }, set hands(h) { hands = h; }, cross, exitCross, pan };
+window.gigascan = { box: () => wall.userData.paint, state, view, nextLayer, nextPalette, nextModel, setTool, layers: LAYERS, palettes: PALETTES, camera, get eye() { return eye; }, get head() { return head; }, set head(h) { head = h; }, get hands() { return hands; }, set hands(h) { hands = h; }, cross, exitCross, pan, game, startRound, skins, get sound() { return sound; } };
