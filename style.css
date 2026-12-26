@@ -101,16 +101,12 @@ body.dragging #drop { display: flex; }
   #handCanvas { width: 128px; height: 72px; bottom: 96px; }
 }
 
-#scanSlider { position: absolute; left: max(10px, env(safe-area-inset-left)); top: max(44%, calc(300px + 15vh)); width: 30vh; transform-origin: 0 0;
-  transform: rotate(-90deg) translate(-50%, 0); pointer-events: auto; accent-color: var(--acc); opacity: .55; }
-#scanSlider:hover { opacity: 1; }
-body.gestures #scanSlider { opacity: .25; }
 
 /* ---------- CROSSING (easter egg) */
 .cx, #ask, #crosshint, #reticle2 { display: none; }
 body.cross .nav.cx { display: block; } body.cross .g.cx { display: block; }
 body.cross [data-act="model"], body.cross [data-act="layer"], body.cross [data-act="palette"], body.cross #btnWall,
-body.cross #btnCamBg, body.cross #btnMic, body.cross #scanSlider { display: none; }
+body.cross #btnCamBg, body.cross #btnMic { display: none; }
 body.cross .g.locked { opacity: .16; cursor: not-allowed; text-decoration: line-through; }
 #lblCan::before { content: ""; display: inline-block; width: 1em; height: 1em; margin: 0 .5em -.12em 0; background: var(--can); border: 1px solid #888; }
 #reticle2 { position: absolute; }
@@ -172,3 +168,15 @@ body.cross #btnClean { display: block; } body.playing #btnClean, body.cross #btn
 /* the pixel font is wide: on phones no technical readout, and the labels under the signs go up and down in turn */
 @media (max-width: 600px) { .readout { display: none; } #gestbar { align-items: flex-start; bottom: 14px; } #gestbar .g { letter-spacing: 0; } #gestbar .g:nth-child(even) span { margin-bottom: 20px; } #game .nav { white-space: nowrap; } #toast { width: 92vw; } }
 #intro a { color: inherit; }
+/* ---------- help to find the hands */
+#handhelp { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); width: min(560px, 92vw); padding: 22px 18px; text-align: center; background: #000c; border: 1px solid var(--fg); display: none; pointer-events: none; z-index: 2; }
+#handhelp.show { display: block; }
+#handhelp h2 { font-size: 16px; margin: 14px 0 8px; } #handhelp p { line-height: 22px; color: #bbb; } #hhDark { display: none; margin-top: 6px; } #hhDark.show { display: block; }
+.hh { display: flex; justify-content: center; gap: clamp(30px, 12vw, 110px); font-size: 104px; line-height: 1; font-family: serif; }
+.hh span { filter: grayscale(1) contrast(1.2); opacity: .45; animation: hh 1.4s ease-in-out infinite; } #hhL { scale: -1 1; }
+.hh span.ok { opacity: 1; animation: none; filter: grayscale(1) brightness(1.5) drop-shadow(0 0 12px #c6ff00) drop-shadow(0 0 3px #c6ff00); }
+@keyframes hh { 50% { opacity: .85; } }
+@media (max-width: 600px) { .hh { font-size: 76px; } }
+@media (prefers-reduced-motion: reduce) { .hh span { animation: none; } }
+/* the Tuneli hand as a sign */
+.oksign { height: 1.3em; width: auto; vertical-align: -.35em; image-rendering: pixelated; } .g span .oksign { height: 1.1em; display: block; margin: 0 auto; filter: drop-shadow(0 0 1px #000) brightness(.85); } #ask button:not(.ghost) .oksign { filter: invert(1); }

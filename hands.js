@@ -57,15 +57,22 @@ export class Hands {
     return st.down ? 'spray' : 'point';
   }
 
-  static classify(lm) {
+  // the Tuneli sign: thumb and index tips closed in a circle, the other fingers up. w = 3D landmarks when there are any
+  static circle(lm, w) {
+    const q = w || lm, d = (a, b) => Math.hypot(q[a].x - q[b].x, q[a].y - q[b].y, w ? q[a].z - q[b].z : 0);
+    return d(4, 8) < d(0, 9) * 0.36;
+  }
+
+  static classify(lm, w) {
     const size = dist(lm[0], lm[9]) || 1e-3;
     const ext = (tip, pip) => dist(lm[tip], lm[0]) > dist(lm[pip], lm[0]) * 1.12;
     const idx = ext(8, 6), mid = ext(12, 10), rng = ext(16, 14), pky = ext(20, 18);
     const thumbOut = dist(lm[4], lm[9]) > dist(lm[3], lm[9]) * 1.12 && dist(lm[4], lm[5]) > size * 0.55;
     const n = idx + mid + rng + pky;
+    if (mid && (rng || pky) && Hands.circle(lm, w)) return 'ok';
     if (n === 0) {
-      // thumbs up: thumb out and pointing clearly upward
-      if (thumbOut && lm[4].y < lm[3].y && lm[4].y < lm[5].y - size * 0.25) return 'thumb';
+      // thumbs up is not a sign any more (the circle took its place): don't take it for a fist = reset
+      if (thumbOut && lm[4].y < lm[3].y && lm[4].y < lm[5].y - size * 0.25) return 'other';
       return 'fist';
     }
     if (n === 4) return 'palm';
@@ -76,11 +83,11 @@ export class Hands {
   }
 
   // CROSSING mode: the hand holds a spray can. Three fingers closed around it; index up = aim, index bent on the cap = spray.
-  static classifyCross(lm) {
+  static classifyCross(lm, w) {
     const size = dist(lm[0], lm[9]) || 1e-3;
     const ext = (tip, pip) => dist(lm[tip], lm[0]) > dist(lm[pip], lm[0]) * 1.12;
     const idx = ext(8, 6), mid = ext(12, 10), rng = ext(16, 14), pky = ext(20, 18);
-    if (['thumb', 'rock'].includes(Hands.classify(lm))) return Hands.classify(lm);      // back to the scans / next wall
+    const s = Hands.classify(lm, w); if (s === 'ok' || s === 'rock') return s;      // back to the pieces / next wall
     if (!mid && !rng && !pky) return idx ? 'point' : 'spray';
     if (idx && mid && !rng && !pky) return 'victory';
     return 'other';
@@ -95,10 +102,10 @@ export class Hands {
       lm, world: res.worldLandmarks?.[i], size: dist(lm[0], lm[9]),
       side: res.handedness?.[i]?.[0]?.categoryName || 'Hand' + i,
     }));
-    for (const h of list) h.raw = this.crossing ? Hands.classifyCross(h.lm) : Hands.classify(h.lm);
+    for (const h of list) h.raw = this.crossing ? Hands.classifyCross(h.lm, h.world) : Hands.classify(h.lm, h.world);
     // SPHERE: two open hands = holding a big ball between them. Wins over every one-hand sign.
     if (list.length === 2 && list.every((h) => Hands.open(h.world, this.slots[h.side]?.gesture === 'sphere'))) { for (const h of list) h.raw = 'sphere'; this.ballAt = now; }
-    else if (now - (this.ballAt ?? -1e9) < 700) for (const h of list) if (h.raw === 'palm') h.raw = 'other';      // one hand lost or leaving: don't start scanning
+    else if (now - (this.ballAt ?? -1e9) < 700) for (const h of list) if (h.raw === 'palm') h.raw = 'other';      // one hand lost or leaving: not a sign
     // two hands can come back with the same label: keep the labels unique
     if (list.length === 2 && list[0].side === list[1].side) list[1].side = list[0].side === 'Left' ? 'Right' : 'Left';
     // each hand keeps its own stable gesture and hold timer, keyed by its side

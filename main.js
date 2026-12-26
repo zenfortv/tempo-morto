@@ -56,7 +56,7 @@ function concreteTex() {   // fallback wall for models without a photo
 const flatDepth = greyTex(128); flatDepth.userData.ref = 0.5;
 const wallU = {
   map: { value: null }, dmap: { value: flatDepth }, uDim: { value: 0.3 }, uColor: { value: 0 },
-  uDepth: { value: 0 }, uRef: { value: 0.5 }, uPt: { value: 2 }, uTime: uniforms.uTime, uSlice: uniforms.uSlice,
+  uDepth: { value: 0 }, uRef: { value: 0.5 }, uPt: { value: 2 }, uTime: uniforms.uTime,
   uTint: { value: 0 }, uBg: uniforms.uBg, uBase: uniforms.uBase, uHi: uniforms.uHi,   // colour palettes
   uPaint: { value: null }, uCross: { value: 0 },   // CROSSING: spray layer over the photo
   uShadow: { value: null }, uLightVP: { value: new THREE.Matrix4() }, uShadowK: { value: 0.55 },
@@ -206,7 +206,7 @@ const keep = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('te
 const seen = new Set(), found = new Set(keep.get('seen', []));      // this tour / ever
 const own = () => models.filter((m) => !m.blobUrl), rainbow = () => models.length && own().every((m) => found.has(m.file));
 let askTimer = 0, offered = false;
-function offerCan() { if (offered || state.cross || asking()) return; offered = true; $('ask').classList.add('show'); }
+function offerCan() { if (offered || state.cross || asking()) return; if ($('handhelp').classList.contains('show')) return setTimeout(offerCan, 3000); offered = true; $('ask').classList.add('show'); }
 const asking = () => $('ask').classList.contains('show');
 function tourStep(file) {
   if (state.cross) return;
@@ -231,7 +231,7 @@ function enterCross() {
   if (hands) hands.crossing = true;
   body.classList.add('cross');
   barNames('BACK', 'WALL');
-  for (const g of ['palm', 'fist']) gestEls[g].classList.add('locked');
+  for (const g of ['fist']) gestEls[g].classList.add('locked');
   offered = true; clearTimeout(askTimer); askTimer = 0;
   setTool('spray'); syncCross(); syncButtons(); sound?.rattle(); toast('CROSSING', 2500);
   const e = wallU.map.value; cross.wall(models[state.model].wall || '_concrete', e?.userData.aspect || 1).ready.then(() => { if (state.cross && cross.cur?.old) toast('YOUR PAINT IS STILL HERE', 2500); });
@@ -249,10 +249,10 @@ function exitCross() {
   barNames('LAYER', 'MODEL');
   document.querySelectorAll('.g.locked').forEach((e) => e.classList.remove('locked'));
   par.x = par.y = 0; view.lastTouch = performance.now();
-  buildLayer(); setTool(crossBack.tool); syncButtons(); toast('SCAN');
+  buildLayer(); setTool(crossBack.tool); syncButtons(); toast('');
   skin(models[state.model], true);
 }
-const barNames = (thumb, rock) => { put(document.querySelector('.g[data-g=thumb] i'), thumb); put(document.querySelector('.g[data-g=rock] i'), rock); };
+const barNames = (ok, rock) => { put(document.querySelector('.g[data-g=ok] i'), ok); put(document.querySelector('.g[data-g=rock] i'), rock); };
 function syncCross() {
   document.documentElement.style.setProperty('--can', CANS[cross.can].hex);
   put($('lblCan'), CANS[cross.can].name); put($('lblCap'), CAPS[cross.cap].name);
@@ -319,7 +319,7 @@ function showCan(i, x, y, r) {
   reticles[i].style.setProperty('--r', Math.max(5, r / crossUnit()) + 'px');
   Object.assign(reticles[i].style, { display: 'block', left: x + 'px', top: y + 'px' });
 }
-// hands in CROSSING: index up = aim, bent = spray, two open hands = move + zoom the wall, victory = colour, rock = next wall, thumbs up = back
+// hands in CROSSING: index up = aim, bent = spray, two open hands = move + zoom the wall, victory = colour, rock = next wall, circle (thumb + index) = back
 const canAt = {};
 function crossGestures(list, now) {
   ball(list, now, (m) => { movePan(m.dx * innerWidth * 1.4, m.dy * innerHeight * 1.4); zoomCross(1 / m.grow); });
@@ -337,7 +337,7 @@ function crossGestures(list, now) {
     if (h.gesture === 'spray') cross.spray(h.side, p.x, p.y, r, camera, crossWall); else cross.stop(h.side);
   });
   for (const h of list) {
-    const ms = { victory: 450, rock: 600, thumb: 900 }[h.gesture];
+    const ms = { victory: 450, rock: 600, ok: 900 }[h.gesture];
     if (!ms || h.st.fired || now - h.st.since < ms || game.run) continue;
     h.st.fired = true;
     if (h.gesture === 'victory') nextCan(); else if (h.gesture === 'rock') nextCrossWall(); else { exitCross(); return; }
@@ -473,7 +473,7 @@ function resize() {
 // ---------- state
 // opens on Giga's original drawing in its own colours (REAL layer + REAL palette); B/W looks are one tap away
 const state = { model: 0, layer: Math.max(0, LAYERS.findIndex((l) => l.real)), palette: Math.max(0, PALETTES.findIndex((p) => p.real)), paused: false, gestures: false, camBg: false, wallMode: 0, tool: 'rotate', cross: false, head: true };
-const view = { roll: 0, tRoll: 0, yaw: 0, pitch: 0.15, tYaw: 0, tPitch: 0.15, zoom: 1, tZoom: 1, spin: 0.12, slice: 0.5, tSlice: null, lastTouch: 0 };
+const view = { roll: 0, tRoll: 0, yaw: 0, pitch: 0.15, tYaw: 0, tPitch: 0.15, zoom: 1, tZoom: 1, spin: 0.12, lastTouch: 0 };
 let models = [];
 const geoCache = new Map();
 let current = null;   // { geo, objects }
@@ -525,7 +525,7 @@ function prepGeometry(root) {
   bb.getCenter(c); bb.getSize(s);
   const k = 2 / Math.max(s.x, s.y, s.z);
   geo.translate(-c.x, -c.y, -c.z); geo.scale(k, k, k);
-  // the scan plane moves along object Y: turn the longest axis into Y (CT scans go along the body)
+  // the longest axis becomes Y (CONTOUR draws its lines along it)
   if (s.x >= s.y && s.x >= s.z) { geo.rotateZ(Math.PI / 2); holderTilt = [0, 0, -Math.PI / 2]; }
   else if (s.z >= s.y && s.z >= s.x) { geo.rotateX(Math.PI / 2); holderTilt = [-Math.PI / 2, 0, 0]; }
   else holderTilt = [0, 0, 0];
@@ -611,7 +611,7 @@ function nextPalette(d = 1) {
   toast(p.name);
 }
 function nextModel(d = 1) { showModel(state.model + d).then(() => toast(models[state.model].name)); }
-function resetView() { view.placed = 0; view.tRoll = Math.round(view.roll / (2 * Math.PI)) * 2 * Math.PI; view.tYaw = 0; view.tPitch = 0.15; view.tZoom = 1; view.tSlice = null; head?.recentre(); toast('RESET'); }
+function resetView() { view.placed = 0; view.tRoll = Math.round(view.roll / (2 * Math.PI)) * 2 * Math.PI; view.tYaw = 0; view.tPitch = 0.15; view.tZoom = 1; head?.recentre(); toast('RESET'); }
 
 // ---------- toast
 let toastT = 0;
@@ -685,8 +685,7 @@ canvas.addEventListener('pointermove', (e) => {
     return;
   }
   if (ptrs.size === 1) {
-    if (state.tool === 'scan') view.tSlice = THREE.MathUtils.clamp(THREE.MathUtils.mapLinear(e.clientY, innerHeight * 0.2, innerHeight * 0.8, 1.05, -1.05), -1.05, 1.05);
-    else if (state.tool === 'zoom') view.tZoom = THREE.MathUtils.clamp(view.tZoom * (1 + (e.clientY - p.y) * 0.005), 0.45, 2.2);
+    if (state.tool === 'zoom') view.tZoom = THREE.MathUtils.clamp(view.tZoom * (1 + (e.clientY - p.y) * 0.005), 0.45, 2.2);
     else {
       view.tYaw += (e.clientX - p.x) * 0.008;
       view.tPitch = THREE.MathUtils.clamp(view.tPitch + (e.clientY - p.y) * 0.006, -1.3, 1.3);
@@ -702,15 +701,6 @@ canvas.addEventListener('pointermove', (e) => {
 });
 canvas.addEventListener('wheel', (e) => { if (state.cross) return zoomCross(1 + e.deltaY * 0.001); view.tZoom = THREE.MathUtils.clamp(view.tZoom * (1 + e.deltaY * 0.001), 0.45, 2.2); }, { passive: true });
 
-// scan slider (mouse / touch), arrow keys
-const slider = $('scanSlider');
-slider.addEventListener('input', () => { view.tSlice = +slider.value; view.lastTouch = performance.now(); });
-addEventListener('keydown', (e) => {
-  if (state.cross || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
-  view.tSlice = THREE.MathUtils.clamp((view.tSlice ?? view.slice) + (e.key === 'ArrowUp' ? 0.05 : -0.05), -1.05, 1.05);
-  view.lastTouch = performance.now();
-});
-
 // drag & drop your own GLB
 addEventListener('dragover', (e) => { e.preventDefault(); body.classList.add('dragging'); });
 addEventListener('dragleave', (e) => { if (!e.relatedTarget) body.classList.remove('dragging'); });
@@ -724,9 +714,9 @@ addEventListener('drop', async (e) => {
 });
 
 // ---------- clickable gesture bar: test every gesture with the mouse / touch, no camera needed.
-// SCAN / ROTATE / CURSOR set what a drag on the model does (ROTATE again = 2-hand ZOOM);
+// ROTATE sets what a drag on the model does (again = ZOOM), SPRAY opens the wall;
 // LAYER / COLOUR / MODEL / RESET fire like the held hand sign, with the same hold bar.
-const TOOL_OF = { palm: 'scan', spray: 'spray' };
+const TOOL_OF = { spray: 'spray' };
 function setTool(t) {
   state.tool = t;
   document.querySelectorAll('.g').forEach((e) => {
@@ -736,25 +726,24 @@ function setTool(t) {
   const pz = document.querySelector('.g[data-g="sphere"] .mode');
   if (pz) put(pz, t === 'zoom' ? 'ZOOM' : state.cross ? 'MOVE' : 'ROTATE');
   if (state.cross) return toast(t === 'spray' ? 'DRAG = SPRAY' : t === 'zoom' ? 'DRAG UP / DOWN = ZOOM' : 'DRAG = MOVE');
-  toast(t === 'scan' ? 'DRAG UP / DOWN = SCAN' : t === 'zoom' ? 'DRAG UP / DOWN = ZOOM' : 'DRAG = ROTATE');
+  toast(t === 'zoom' ? 'DRAG UP / DOWN = ZOOM' : 'DRAG = ROTATE');
 }
-const FIRE = { thumb: () => nextLayer(), victory: () => nextPalette(), rock: () => nextModel(), fist: () => resetView() };
+const FIRE = { ok: () => nextLayer(), victory: () => nextPalette(), rock: () => nextModel(), fist: () => resetView() };
 document.querySelectorAll('.g').forEach((el) => el.addEventListener('click', (e) => {
   e.stopPropagation();
   const g = el.dataset.g;
-  if (asking()) return g === 'thumb' ? answerCross(true) : g === 'fist' ? answerCross(false) : undefined;
+  if (asking()) return g === 'ok' ? answerCross(true) : g === 'fist' ? answerCross(false) : undefined;
   if (g === 'spray' && !state.cross) return enterCross();
   if (game.run) return;
   if (state.cross) {
     if (el.classList.contains('locked')) return toast('LOCKED WHILE CROSSING');
-    if (g === 'victory') nextCan(); else if (g === 'thumb') exitCross(); else if (g === 'rock') nextCrossWall(); else if (g === 'sphere') setTool(state.tool === 'rotate' ? 'zoom' : 'rotate'); else setTool('spray');
+    if (g === 'victory') nextCan(); else if (g === 'ok') exitCross(); else if (g === 'rock') nextCrossWall(); else if (g === 'sphere') setTool(state.tool === 'rotate' ? 'zoom' : 'rotate'); else setTool('spray');
     return;
   }
   if (FIRE[g]) {
     el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
     FIRE[g]();
   } else if (g === 'sphere') setTool(state.tool === 'rotate' ? 'zoom' : 'rotate');
-  else setTool(state.tool === TOOL_OF[g] ? 'rotate' : TOOL_OF[g]);
 }));
 // ---------- camera + gestures
 const video = $('cam');
@@ -802,7 +791,7 @@ function syncButtons() {
 
 const brackets = [$('bracket'), $('bracket2')];
 const gestEls = Object.fromEntries([...document.querySelectorAll('.g')].map((e) => [e.dataset.g, e]));
-const HOLD = { thumb: 450, victory: 450, rock: 500, fist: 900 };
+const HOLD = { ok: 450, victory: 450, rock: 500, fist: 900 };
 const SIGN = { sphere: 'HOLD', point: 'AIM', other: '…' };
 
 // SPHERE: the two hands hold a ball. Moving them together rolls it, one hand forward and the other back turns it, one up and the other down
@@ -858,7 +847,7 @@ function handleGestures(now) {
     gestEls[k].classList.toggle('on', active.has(k));
     // hold progress for the gestures that fire after a hold
     const h = list.find((h) => h.gesture === k);
-    const ms = state.cross && k === 'thumb' ? 900 : HOLD[k], pr = h && ms ? Math.min(1, (now - h.st.since) / ms) : 0;
+    const ms = state.cross && k === 'ok' ? 900 : HOLD[k], pr = h && ms ? Math.min(1, (now - h.st.since) / ms) : 0;
     gestEls[k].style.setProperty('--p', h && h.st.fired ? 1 : pr);
   }
 
@@ -886,21 +875,13 @@ function handleGestures(now) {
   if (hold) { view.lastTouch = now; view.placed = now; }      // placed by hand: stays where it was put
   if (!list.length) return;
 
-  // open palm: its height drives the scan plane (a short move covers the whole model)
-  const palm = list.find((h) => h.gesture === 'palm');
-  if (palm) {
-    const y = (palm.lm[0].y + palm.lm[9].y) / 2;
-    view.tSlice = THREE.MathUtils.clamp(THREE.MathUtils.mapLinear(y, 0.3, 0.7, 1.05, -1.05), -1.05, 1.05);
-    view.lastTouch = now;
-  }
-
   // held gestures fire once per hold, from either hand
   for (const h of list) {
     const ms = HOLD[h.gesture];
     if (!ms || h.st.fired || now - h.st.since < ms) continue;
     h.st.fired = true;
-    if (asking()) { if (h.gesture === 'thumb') answerCross(true); else if (h.gesture === 'fist') answerCross(false); continue; }
-    if (h.gesture === 'thumb') nextLayer();
+    if (asking()) { if (h.gesture === 'ok') answerCross(true); else if (h.gesture === 'fist') answerCross(false); continue; }
+    if (h.gesture === 'ok') nextLayer();
     else if (h.gesture === 'victory') nextPalette();
     else if (h.gesture === 'rock') nextModel();
     else if (h.gesture === 'fist') resetView();
@@ -979,18 +960,50 @@ function hud(now) {
   lastHud = now;
   const g = current?.geo;
   const verts = g ? g.attributes.position.count : 0;
-  const y = uniforms.uSlice.value;
   const row = (k, v) => tr(k) + '\t' + v, signs = hands && state.gestures ? hands.gesture.split(' + ').map((x) => tr(x.toUpperCase())).join(' + ') : '—';
   if (state.cross) {
     $('readout').textContent = [row('MODE', tr('CROSSING')), row('COLOUR', tr(CANS[cross.can].name)), row('CAP', tr(CAPS[cross.cap].name)), row('ZOOM', (1 / view.zoom).toFixed(2) + 'x'), row('HAND', signs), row('FPS', fps.toFixed(0))].join('\n');
     return;
   }
   $('readout').textContent = [
-    row('LAYER', tr(LAYERS[state.layer].name)), row('COLOUR', tr(PALETTES[state.palette].name)), row('VERTS', verts.toLocaleString(lang.now)), row('SCAN', (y >= 0 ? '+' : '') + y.toFixed(3)),
-    row('YAW', (THREE.MathUtils.radToDeg(view.yaw) % 360).toFixed(1) + '°'), row('DENS', (800 + 400 * Math.sin(y * 7.0 + now * 0.0007)).toFixed(0) + ' HU'),
+    row('LAYER', tr(LAYERS[state.layer].name)), row('COLOUR', tr(PALETTES[state.palette].name)), row('VERTS', verts.toLocaleString(lang.now)),
+    row('YAW', (THREE.MathUtils.radToDeg(view.yaw) % 360).toFixed(1) + '°'),
     row('AUDIO', '|'.repeat(Math.round(uniforms.uAudio.value * 12)).padEnd(12, '.')), row('HAND', signs),
     row('CAM', eye ? eye.fps.toFixed(0) + ' FPS' + (eye.k > 0 ? '  BOOST ' + Math.round(eye.k * 100) + '%' : '') : '—'),
     row('HEAD', headOn() ? (head.tracking ? `${head.x.toFixed(2)} ${head.y.toFixed(2)}` : tr('SEARCHING')) : '—'), row('FPS', fps.toFixed(0))].join('\n');
+}
+
+// ---------- help to find the hands: the tracker looks for palms, so two open hands facing the camera are the easiest to catch.
+// Shown when the camera is on and no hand is seen: soon the first time, later only after a longer pause and not while the mouse is in use
+const help = { lost: 0, found: false, on: 0, both: 0, rest: 0 };
+let lastMouse = -1e9; addEventListener('pointerdown', () => { lastMouse = performance.now(); }, true);
+function handHelp(dt, now) {
+  const el = $('handhelp'), list = hands && state.gestures && (hands.landmarker || hands.ready) ? hands.hands : null, open = el.classList.contains('show');
+  const hide = () => { el.classList.remove('show'); help.on = help.both = help.lost = 0; };
+  if (!list || asking() || $('result').classList.contains('show')) { if (open) hide(); help.lost = 0; return; }
+  help.lost = list.length ? 0 : help.lost + dt; help.rest -= dt;
+  if (!open) {
+    if (list.length) { help.found = true; return; }
+    if (help.lost < (game.run ? 3 : help.found ? 12 : 2.5) || help.rest > 0 || (help.found && !game.run && now - lastMouse < 12000)) return;
+    el.classList.add('show'); help.on = 0; return;
+  }
+  help.on += dt;
+  const side = { l: false, r: false }; for (const h of list) side[toScreen(h.lm[9], video).x < innerWidth / 2 ? 'l' : 'r'] = true;
+  if (list.length > 1) side.l = side.r = true;
+  $('hhL').classList.toggle('ok', side.l); $('hhR').classList.toggle('ok', side.r); $('hhDark').classList.toggle('show', !!eye && eye.k > 0.4);
+  if (!list.length) { help.both = 0; if (help.found && help.on > 9) { hide(); help.rest = 40; } return; }      // resting: don't insist
+  help.both += dt * (list.length > 1 ? 3 : 1);
+  if (help.both < 1.5) return;                       // two hands: half a second; one hand is enough too, a little later
+  if (list.length > 1) { toast('HANDS FOUND'); sound?.good(3); } help.found = true; hide();
+}
+
+// ---------- the scan line: passes over the piece by itself now and then (every 9-26 s), up or down. No gesture, nothing to control
+const scan = { next: 5, t: -1, dir: 1, len: 3 };
+function scanLine(dt) {
+  if (scan.t < 0) { if ((scan.next -= dt) > 0) return; Object.assign(scan, { t: 0, dir: Math.random() < 0.5 ? 1 : -1, len: 2.4 + Math.random() * 1.6 }); }
+  scan.t += dt / scan.len;
+  if (scan.t >= 1) { Object.assign(scan, { t: -1, next: 9 + Math.random() * 17 }); uniforms.uSlice.value = 9; return; }
+  uniforms.uSlice.value = scan.dir * THREE.MathUtils.lerp(-1.1, 1.1, scan.t);
 }
 
 // ---------- loop
@@ -1006,20 +1019,15 @@ function frame() {
     if (eye.k > 0.4 && !toldLight && head) { toldLight = true; toast('LOW LIGHT: CAMERA BOOST ON', 2500); }
   }
   if (hands && state.gestures) handleGestures(now);
+  handHelp(dt, now);
   if (headOn()) head.update(now, dt);
   readAudio();
   if (!state.paused) uniforms.uTime.value += dt;
 
-  // idle: spin slowly and sweep the scan plane
+  if (!state.paused && !state.cross) scanLine(dt);
+  // idle: spin slowly
   const idle = now - view.lastTouch > 2500, still = view.placed && now - view.placed < 20000;
   if (idle && !still && !state.paused && !(headOn() && head.tracking)) view.tYaw += view.spin * dt;
-  const t = uniforms.uTime.value;
-  const autoSlice = Math.sin(t * 0.45) * 1.05;
-  const targetSlice = view.tSlice ?? autoSlice;
-  view.slice += (targetSlice - view.slice) * Math.min(1, dt * 6);
-  uniforms.uSlice.value = view.slice;
-  if (document.activeElement !== slider) slider.value = view.slice;
-  if (idle && view.tSlice !== null && now - view.lastTouch > 6000) view.tSlice = null;   // give the sweep back
 
   const k = Math.min(1, dt * 7);
   view.yaw += (view.tYaw - view.yaw) * k;
@@ -1057,4 +1065,4 @@ async function boot() {
 boot();
 
 // small hook for testing
-window.gigascan = { box: () => wall.userData.paint, state, view, nextLayer, nextPalette, nextModel, setTool, layers: LAYERS, palettes: PALETTES, camera, get eye() { return eye; }, get head() { return head; }, set head(h) { head = h; }, get hands() { return hands; }, set hands(h) { hands = h; }, cross, exitCross, pan, game, startRound, skins, get sound() { return sound; } };
+window.gigascan = { help, scan, uniforms, box: () => wall.userData.paint, state, view, nextLayer, nextPalette, nextModel, setTool, layers: LAYERS, palettes: PALETTES, camera, get eye() { return eye; }, get head() { return head; }, set head(h) { head = h; }, get hands() { return hands; }, set hands(h) { hands = h; }, cross, exitCross, pan, game, startRound, skins, get sound() { return sound; } };

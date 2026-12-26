@@ -1,10 +1,10 @@
-// Scan layers: each one is a shader look over the same geometry.
-// All share one uniforms object so palette / slice / audio changes are instant.
+// Layers: each one is a shader look over the same geometry.
+// All share one uniforms object so palette / audio changes are instant.
 import * as THREE from 'three';
 
 export const PALETTES = [
   // REAL = the colours of the drawing itself (k-means of the picture, per model: models.json "pal"). The others recolour everything,
-  // drawing and wall included: dark parts -> bg, middle -> base, light -> hi. acc = scan light, ui = text colour.
+  // drawing and wall included: dark parts -> bg, middle -> base, light -> hi. acc = accent light, ui = text colour.
   { name: 'REAL', real: true, bg: '#070707', base: '#7d7d7d', hi: '#f2f2f2', acc: '#ffffff', ui: '#f2f2f2' },
   { name: 'PURPLE',         bg: '#0a0316', base: '#7b18e0', hi: '#ff9dfb', acc: '#ff3df2', ui: '#d58bff' },
   { name: 'DARK BLUE NEON', bg: '#01031a', base: '#1a2bff', hi: '#3df5ff', acc: '#00e5ff', ui: '#4fd8ff' },
@@ -17,8 +17,8 @@ export const DUO = `vec3 duo(float y){ y = pow(clamp(y, 0.0, 1.0), 0.6); return 
 
 export const uniforms = {
   uTime:  { value: 0 },
-  uSlice: { value: 0 },
   uAudio: { value: 0 },
+  uSlice: { value: 9 },      // height of the scan line; 9 = away
   uBg:    { value: new THREE.Color() },
   uBase:  { value: new THREE.Color() },
   uHi:    { value: new THREE.Color() },
@@ -49,6 +49,8 @@ export function setPalette(p) {
 const COMMON = /* glsl */`
 uniform float uTime, uSlice, uAudio, uPx;
 uniform vec3 uBg, uBase, uHi, uAcc;
+float scanK(float y){ float d = abs(y - uSlice); return (1.0 - smoothstep(0.0, 0.014, d)) * 0.9 + (1.0 - smoothstep(0.0, 0.13, d)) * 0.28; }      // bright core + glow
+vec3 scanC(){ return uAcc / max(max(uAcc.r, max(uAcc.g, uAcc.b)), 0.02); }      // the piece's accent at full light (SPINE's own is nearly black)
 float hash(vec3 p){ p = fract(p*0.3183099 + .1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float noise(vec3 x){ vec3 i = floor(x); vec3 f = fract(x); f = f*f*(3.0-2.0*f);
   return mix(mix(mix(hash(i+vec3(0,0,0)),hash(i+vec3(1,0,0)),f.x), mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
@@ -83,7 +85,7 @@ void main(){
   vec3 c = uBg + uBase * k * 0.22;
   c = mix(c, uHi, a);
   c = mix(c, uAcc, b * (0.4 + uAudio));
-  c += uHi * pow(fres(n), 4.0) * 0.35;
+  c += uHi * pow(fres(n), 4.0) * 0.35 + scanC() * scanK(vObj.y);
   gl_FragColor = vec4(c, 1.0);
 }`;
 
@@ -123,7 +125,8 @@ void main(){
   } else {
     c = mix(uBase * 0.25, uHi, 0.1 + key * 0.8) + uHi * rim * 0.3;
   }
-  c += uAcc * smoothstep(0.01, 0.0, abs(vObj.y - uSlice)) * 0.35;
+  c *= 1.0 + uAudio * 0.3;                             // breathes with the kick
+  c += scanC() * scanK(vObj.y);      // the scan line, when it passes
   gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>
 }`;
@@ -181,7 +184,8 @@ void main(){
   vec3 c = e * f;
   if (uTint > 0.5) { float y = dot(c, vec3(0.299, 0.587, 0.114)); c = duo(y * 0.8) * (0.55 + 0.75 * y); }
   c = 1.2 * (1.0 - exp(-c * 0.95)); c = mix(c, c * c * 1.15, 0.35);                                                                            // soft shoulder: lights glow, never clip flat
-  c += uAcc * smoothstep(0.01, 0.0, abs(vObj.y - uSlice)) * 0.6 * (0.6 + uAudio);
+  c *= 1.0 + uAudio * 0.3;
+  c += scanC() * scanK(vObj.y);
   gl_FragColor = vec4(c, 1.0);
 }`;
 
@@ -193,18 +197,19 @@ void main(){
   float nz = noise(p * 4.0 + vec3(0.0, uTime * 0.4, 0.0));
   p += normal * (nz - 0.5) * (0.02 + uAudio * 0.18);
   vH = p.y * 0.5 + 0.5;
-  vScan = smoothstep(0.06, 0.0, abs(p.y - uSlice));
+  vScan = 1.0 - smoothstep(0.0, 0.07, abs(p.y - uSlice));
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
-  gl_PointSize = uPx * (1.0 + vScan * 2.0 + nz * 0.6) * (3.6 / -mv.z);
+  gl_PointSize = uPx * (1.35 + nz * 0.9 + vScan * 2.0) * (3.6 / -mv.z);
   gl_Position = projectionMatrix * mv;
 }`;
 const FRAG_POINTS = /* glsl */`
 uniform vec3 uBase, uHi, uAcc;
 varying float vH; varying float vScan;
+vec3 scanC(){ return uAcc / max(max(uAcc.r, max(uAcc.g, uAcc.b)), 0.02); }
 void main(){
   vec2 d = gl_PointCoord - 0.5;
   if (dot(d, d) > 0.25) discard;
-  vec3 c = mix(uBase, uHi, vH) * 0.32 + uAcc * vScan * 1.2;
+  vec3 c = mix(uBase, uHi, 0.35 + 0.65 * vH) * 0.95 + scanC() * vScan;
   gl_FragColor = vec4(c, 1.0);
 }`;
 

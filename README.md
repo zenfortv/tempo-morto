@@ -18,10 +18,9 @@ Niente da installare, nessun account, nessun caricamento: l'immagine della webca
 
 | Gesto | Effetto |
 |---|---|
-| ✋ palmo aperto, su / giù | muove il piano di scansione dentro l'opera |
 | 👐 due mani aperte, come attorno a una sfera di cristallo | girano l'opera; una mano su e una giù la inclina |
 | 👐 mani che si allontanano o si avvicinano | zoom |
-| 👍 pollice su (tenuto) | altro strato |
+| 👌 pollice e indice chiusi a cerchio (tenuti), il segno dei Tuneli | altro strato |
 | ✌ vittoria (tenuta) | altri colori |
 | 🤘 corna (tenute) | altra opera |
 | ✊ pugno (tenuto) | rimette tutto a posto |
@@ -38,7 +37,7 @@ Senza webcam? Ogni gesto è anche un pulsante in basso; trascina per ruotare, ro
 Tasti: `L` strato · `P` colori · `M` opera · `W` muro · `G` gesti · `R` reset · frecce · spazio = pausa.
 **TESTA**: la vista segue la tua testa, come se lo schermo fosse una finestra (`H` la spegne).
 **Poca luce?** L'app se ne accorge e ripulisce l'immagine prima di cercare le mani.
-**REC** registra un video dello schermo, **FOTO** salva un'immagine, **MICROFONO** fa reagire la scansione alla musica che hai intorno.
+**REC** registra un video dello schermo, **FOTO** salva un'immagine, **MICROFONO** fa reagire l'opera alla musica che hai intorno.
 
 **Strati:** **REALE** (il disegno di Giga, con i suoi colori e i suoi segni) · **SPECCHIO** (cromo liquido che riflette il posto in cui vive l'opera) · **CONTORNO** (linee come su una mappa) · **PUNTI** (nuvola di punti).
 **Colori:** REALE usa la tavolozza di ogni disegno; VIOLA, NEON BLU NOTTE, ROSSO E BIANCO, VERDE ACIDO, BIANCO E NERO ridipingono tutto, muro compreso.
@@ -88,10 +87,9 @@ Nothing to install, no account, no upload: the camera picture is analysed on you
 
 | Hand sign | Does |
 |---|---|
-| ✋ open palm, move it up / down | moves the scan plane through the piece |
 | 👐 two open hands, like holding a big ball | roll the ball to turn the piece, one hand up and the other down to tilt it |
 | 👐 hands apart or together | zoom |
-| 👍 thumbs up (hold) | next layer |
+| 👌 thumb and index closed in a circle (hold), the Tuneli sign | next layer |
 | ✌ victory (hold) | next colours |
 | 🤘 rock (hold) | next piece |
 | ✊ fist (hold) | reset the view |
@@ -109,13 +107,13 @@ The app opens in Italian: **ENGLISH** at the top right switches it (or add `?en`
 Keys: `L` layer · `P` colours · `M` piece · `W` wall · `G` gestures · `R` reset · arrows · space = pause.
 **HEAD**: the view follows your head, so the screen works like a window: lean left or right to look behind the piece (`H` turns it off).
 **Bad light?** The app notices a dark or grainy webcam picture and repairs it before looking for your hands. A good camera is left alone.
-**REC** records a video of the screen, **SNAP** saves a picture, **MIC** makes the scan react to the music around you.
+**REC** records a video of the screen, **SNAP** saves a picture, **MIC** makes the piece react to the music around you.
 
 #### Layers
 - **REAL** (the app opens here): Giga's drawing itself, with its real colours and strokes, projected onto the 3D piece.
 - **MIRROR**: polished chrome that reflects the place where the piece lives.
 - **CONTOUR**: map lines running over the bones.
-- **POINTS**: the piece as a point cloud, with the scan plane lighting up the points it crosses.
+- **POINTS**: the piece as a point cloud.
 
 #### Colours
 **REAL** takes the palette of each drawing (the five main colours of the picture). The others repaint everything, drawing and wall included: PURPLE, DARK BLUE NEON, RED N WHITE, ACID GREEN, BLACK N WHITE.
@@ -139,7 +137,7 @@ The 3D pieces, the walls and their depth are made by the author from photos of G
 
 The app itself is all here, open to read:
 - Plain HTML + JavaScript, **[three.js](https://threejs.org)** for the 3D and custom GLSL shaders for every layer, the walls and the shadows.
-- **[MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker)** finds 21 points per hand, up to two hands, on the device (WebAssembly + GPU). Each hand's points become a sign (palm, ball, thumbs up, victory, rock, fist) with a short hold so signs don't fire by accident.
+- **[MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker)** finds 21 points per hand, up to two hands, on the device (WebAssembly + GPU). Each hand's points become a sign (palm, ball, circle, victory, rock, fist) with a short hold so signs don't fire by accident.
 - **REAL** projects the drawing onto the piece from the front, so the front of the piece *is* the drawing; faces seen edge-on take a soft colour instead of a stretched one.
 - The **wall** is a grid pushed into 3D by a depth map; the camera drifts with the mouse so the room shows parallax. Every frame the piece's silhouette is drawn from the light into a small texture that the wall reads at its own 3D surface: one soft shadow that follows the piece and the relief.
 - A service worker keeps every file, so after the first visit the app works without a network.
