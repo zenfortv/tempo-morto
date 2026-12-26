@@ -1,0 +1,4 @@
+MediaPipe Tasks Vision (@mediapipe/tasks-vision) with the Hand Landmarker and BlazeFace (short range) models
+Copyright Google LLC. Licensed under the Apache License, Version 2.0:
+https://www.apache.org/licenses/LICENSE-2.0
+Source: https://github.com/google-ai-edge/mediapipe
