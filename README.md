@@ -23,7 +23,8 @@ Niente da installare, nessun account, nessun caricamento: l'immagine della webca
 | 👌 pollice e indice chiusi a cerchio (tenuti), il segno dei Tuneli | altro strato |
 | ✌ vittoria (tenuta) | altri colori |
 | 🤘 corna (tenute) | altra opera |
-| ✊ pugno (tenuto) | rimette tutto a posto |
+| ✊ mano chiusa | riposo, non fa niente |
+| via le mani per 10 secondi (o il pulsante RESET) | rimette tutto a posto |
 
 ### 🎨 Prendi una bomboletta
 Dopo qualche secondo il muro diventa tuo (oppure premi **SPRAY**): dipingi sopra il disegno con le mani, il mouse o le dita.
@@ -92,7 +93,8 @@ Nothing to install, no account, no upload: the camera picture is analysed on you
 | 👌 thumb and index closed in a circle (hold), the Tuneli sign | next layer |
 | ✌ victory (hold) | next colours |
 | 🤘 rock (hold) | next piece |
-| ✊ fist (hold) | reset the view |
+| ✊ closed hand | rest, does nothing |
+| hands away for 10 seconds (or the RESET button) | reset the view |
 
 ### 🎨 Grab a can
 After a few seconds the wall is yours (or press **SPRAY**): paint over the drawing with your hands, the mouse or your fingers.

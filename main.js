@@ -6,7 +6,8 @@ import { RenderPass } from 'three/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/jsm/postprocessing/OutputPass.js';
 import { LAYERS, PALETTES, DUO, uniforms, setPalette } from './layers.js';
-import { Hands, toScreen, toCursor } from './hands.js';
+import { Hands, trackingFiles, toScreen, toCursor } from './hands.js';
+import { loading } from './load.js';
 import { Head } from './head.js';
 import { Eye } from './eye.js';
 import { Cross, CANS, CAPS } from './cross.js';
@@ -231,7 +232,7 @@ function enterCross() {
   if (hands) hands.crossing = true;
   body.classList.add('cross');
   barNames('BACK', 'WALL');
-  for (const g of ['fist']) gestEls[g].classList.add('locked');
+  for (const g of ['reset']) gestEls[g].classList.add('locked');
   offered = true; clearTimeout(askTimer); askTimer = 0;
   setTool('spray'); syncCross(); syncButtons(); sound?.rattle(); toast('CROSSING', 2500);
   const e = wallU.map.value; cross.wall(models[state.model].wall || '_concrete', e?.userData.aspect || 1).ready.then(() => { if (state.cross && cross.cur?.old) toast('YOUR PAINT IS STILL HERE', 2500); });
@@ -611,7 +612,7 @@ function nextPalette(d = 1) {
   toast(p.name);
 }
 function nextModel(d = 1) { showModel(state.model + d).then(() => toast(models[state.model].name)); }
-function resetView() { view.placed = 0; view.tRoll = Math.round(view.roll / (2 * Math.PI)) * 2 * Math.PI; view.tYaw = 0; view.tPitch = 0.15; view.tZoom = 1; head?.recentre(); toast('RESET'); }
+function resetView() { view.placed = 0; away.moved = false; view.tRoll = Math.round(view.roll / (2 * Math.PI)) * 2 * Math.PI; view.tYaw = 0; view.tPitch = 0.15; view.tZoom = 1; head?.recentre(); toast('RESET'); }
 
 // ---------- toast
 let toastT = 0;
@@ -728,11 +729,11 @@ function setTool(t) {
   if (state.cross) return toast(t === 'spray' ? 'DRAG = SPRAY' : t === 'zoom' ? 'DRAG UP / DOWN = ZOOM' : 'DRAG = MOVE');
   toast(t === 'zoom' ? 'DRAG UP / DOWN = ZOOM' : 'DRAG = ROTATE');
 }
-const FIRE = { ok: () => nextLayer(), victory: () => nextPalette(), rock: () => nextModel(), fist: () => resetView() };
+const FIRE = { ok: () => nextLayer(), victory: () => nextPalette(), rock: () => nextModel(), reset: () => resetView() };
 document.querySelectorAll('.g').forEach((el) => el.addEventListener('click', (e) => {
   e.stopPropagation();
   const g = el.dataset.g;
-  if (asking()) return g === 'ok' ? answerCross(true) : g === 'fist' ? answerCross(false) : undefined;
+  if (asking()) return g === 'ok' ? answerCross(true) : g === 'rock' ? answerCross(false) : undefined;
   if (g === 'spray' && !state.cross) return enterCross();
   if (game.run) return;
   if (state.cross) {
@@ -750,14 +751,21 @@ const video = $('cam');
 let hands = null, camStream = null, eye = null, toldLight = false;
 
 async function startCamera() {
-  camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, aspectRatio: { ideal: 16 / 9 }, frameRate: { ideal: 30 } }, audio: false });
-  video.srcObject = camStream;
-  await video.play();
-  eye = new Eye(video);
-  hands = new Hands(video, $('handCanvas')); hands.crossing = state.cross;
-  toast('LOADING HAND TRACKING …', 0);
-  await hands.init();
-  try { const h = new Head(video); await h.init(); head = h; } catch (e) { console.error('head tracking', e); }   // hands work without it
+  loading.show('ALLOW THE CAMERA');
+  try {
+    const files = trackingFiles((v) => loading.progress(0.04 + v * 0.74, 250)); files.catch(() => {});      // downloads while the browser asks for the camera
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, aspectRatio: { ideal: 16 / 9 }, frameRate: { ideal: 30 } }, audio: false });
+    video.srcObject = camStream;
+    await video.play();
+    loading.say('LOADING HAND TRACKING …');
+    await files;
+    loading.progress(0.97, 5000); await new Promise((r) => setTimeout(r, 60));      // no progress to read from here on: a slow walk, even while the page is busy
+    eye = new Eye(video);
+    const h = new Hands(video, $('handCanvas')); await h.init(); h.crossing = state.cross; hands = h;
+    try { const h = new Head(video); await h.init(); head = h; } catch (e) { console.error('head tracking', e); }   // hands work without it
+    if (!state.cross && state.model === 0) { view.yaw = view.tYaw = 0; view.pitch = view.tPitch = 0.15; view.lastTouch = performance.now(); }      // the real piece takes over where the grey one was
+    await loading.done();
+  } catch (e) { loading.hide(); camStream?.getTracks().forEach((t) => t.stop()); camStream = eye = null; throw e; }
   toast('GESTURES ON');
   state.gestures = true;
   syncButtons();
@@ -791,8 +799,8 @@ function syncButtons() {
 
 const brackets = [$('bracket'), $('bracket2')];
 const gestEls = Object.fromEntries([...document.querySelectorAll('.g')].map((e) => [e.dataset.g, e]));
-const HOLD = { ok: 450, victory: 450, rock: 500, fist: 900 };
-const SIGN = { sphere: 'HOLD', point: 'AIM', other: '…' };
+const HOLD = { ok: 450, victory: 450, rock: 500, thumb: 600 };      // a closed hand is a resting hand: it does nothing
+const SIGN = { sphere: 'HOLD', point: 'AIM', fist: 'REST', other: '…' };
 
 // SPHERE: the two hands hold a ball. Moving them together rolls it, one hand forward and the other back turns it, one up and the other down
 // tilts it, apart = bigger. Only ONE of these at a time: the move that is clearly the biggest over the last moments wins ('turn', 'zoom' or
@@ -861,6 +869,9 @@ function handleGestures(now) {
     br.querySelector('span').textContent = `${tr((h.gesture === 'sphere' && hold && { turn: 'ROTATE', zoom: 'ZOOM', tilt: 'TILT' }[hold.mode]) || SIGN[h.gesture] || h.gesture.toUpperCase())} ${tr(h.side.toUpperCase())} × ${h.size.toFixed(3)}`;
   });
 
+  if (asking()) for (const [b, signs] of [['crossyes', ['ok', 'thumb']], ['crossno', ['rock']]]) {      // the answer fills up while the sign is held
+    const h = list.find((h) => signs.includes(h.gesture) && !h.st.fired); document.querySelector(`#ask [data-act=${b}]`).style.setProperty('--p', h ? Math.min(1, (now - h.st.since) / HOLD[h.gesture]) : 0);
+  }
   if (state.cross) { if (fresh || !list.length) crossGestures(list, now); return; }
   if (!fresh && list.length) return;
   // slow = precise, fast = big turns (so: quick sweep, bring the hands back slowly, sweep again = all the way round)
@@ -872,7 +883,7 @@ function handleGestures(now) {
     view.tZoom = THREE.MathUtils.clamp(view.tZoom / m.grow, 0.4, 2.5);
     view.lastTouch = now;
   });
-  if (hold) { view.lastTouch = now; view.placed = now; }      // placed by hand: stays where it was put
+  if (hold) { view.lastTouch = now; view.placed = now; away.moved = true; }      // placed by hand: stays where it was put
   if (!list.length) return;
 
   // held gestures fire once per hold, from either hand
@@ -880,11 +891,10 @@ function handleGestures(now) {
     const ms = HOLD[h.gesture];
     if (!ms || h.st.fired || now - h.st.since < ms) continue;
     h.st.fired = true;
-    if (asking()) { if (h.gesture === 'ok') answerCross(true); else if (h.gesture === 'fist') answerCross(false); continue; }
+    if (asking()) { if (h.gesture === 'ok' || h.gesture === 'thumb') answerCross(true); else if (h.gesture === 'rock') answerCross(false); continue; }
     if (h.gesture === 'ok') nextLayer();
     else if (h.gesture === 'victory') nextPalette();
     else if (h.gesture === 'rock') nextModel();
-    else if (h.gesture === 'fist') resetView();
   }
 }
 
@@ -973,6 +983,15 @@ function hud(now) {
     row('HEAD', headOn() ? (head.tracking ? `${head.x.toFixed(2)} ${head.y.toFixed(2)}` : tr('SEARCHING')) : '—'), row('FPS', fps.toFixed(0))].join('\n');
 }
 
+// ---------- reset without a sign: take the hands away and the piece goes back to its place, ready for the next person. The RESET icon fills up meanwhile
+const AWAY = 10, away = { t: 0, moved: false };
+function handsAway(dt, now) {
+  const wait = away.moved && hands && state.gestures && !state.cross && !asking() && !hands.hands.length && now - lastMouse > AWAY * 1000;
+  away.t = wait ? away.t + dt : 0;
+  gestEls.reset.style.setProperty('--p', Math.min(1, Math.max(0, away.t - 3) / (AWAY - 3)));      // three seconds of nothing first: hands often just drop out for a moment
+  if (away.t >= AWAY) { away.t = 0; resetView(); }
+}
+
 // ---------- help to find the hands: the tracker looks for palms, so two open hands facing the camera are the easiest to catch.
 // Shown when the camera is on and no hand is seen: soon the first time, later only after a longer pause and not while the mouse is in use
 const help = { lost: 0, found: false, on: 0, both: 0, rest: 0 };
@@ -1019,7 +1038,7 @@ function frame() {
     if (eye.k > 0.4 && !toldLight && head) { toldLight = true; toast('LOW LIGHT: CAMERA BOOST ON', 2500); }
   }
   if (hands && state.gestures) handleGestures(now);
-  handHelp(dt, now);
+  handHelp(dt, now); handsAway(dt, now);
   if (headOn()) head.update(now, dt);
   readAudio();
   if (!state.paused) uniforms.uTime.value += dt;
@@ -1046,14 +1065,17 @@ function frame() {
 
 // ---------- start
 async function boot() {
+  loading.say('LOADING …'); loading.progress(0.3, 200);
+  const files = { n: 0, all: 0 }; THREE.DefaultLoadingManager.onStart = THREE.DefaultLoadingManager.onProgress = (_, n, all) => { Object.assign(files, { n, all }); loading.progress(0.35 + 0.6 * n / Math.max(4, all), 250); };
   resize(); addEventListener('resize', resize);
   setPalette(PALETTES[0]); nextPalette(0);
   models = await (await fetch('models/models.json')).json();
   await showModel(0); syncPaint();
+  for (let t = 0; files.n < files.all && t < 6000; t += 50) await new Promise((r) => setTimeout(r, 50));      // the wall and the drawing too, but don't wait forever
   toast('');
   frame();
   $('startCam').onclick = async () => {
-    $('introMsg').textContent = tr('starting camera …');
+    $('introMsg').textContent = '';
     try { await startCamera(); $('intro').classList.add('hide'); }
     catch (e) { console.error(e); $('introMsg').textContent = tr('Camera not available') + ' (' + (e.name || e.message) + '). ' + tr('You can still use mouse or touch.'); }
   };
@@ -1061,8 +1083,9 @@ async function boot() {
   // the can is offered 12 s after the start, while the first piece is still on
   new MutationObserver((_, o) => { if (!$('intro').classList.contains('hide')) return; o.disconnect(); setTimeout(offerCan, 12000); }).observe($('intro'), { attributes: true });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  THREE.DefaultLoadingManager.onStart = THREE.DefaultLoadingManager.onProgress = undefined; await loading.done();
 }
-boot();
+boot().catch((e) => { console.error(e); loading.say('COULD NOT LOAD. RELOAD THE PAGE'); });
 
 // small hook for testing
-window.gigascan = { help, scan, uniforms, box: () => wall.userData.paint, state, view, nextLayer, nextPalette, nextModel, setTool, layers: LAYERS, palettes: PALETTES, camera, get eye() { return eye; }, get head() { return head; }, set head(h) { head = h; }, get hands() { return hands; }, set hands(h) { hands = h; }, cross, exitCross, pan, game, startRound, skins, get sound() { return sound; } };
+window.gigascan = { help, away, scan, uniforms, box: () => wall.userData.paint, state, view, nextLayer, nextPalette, nextModel, setTool, layers: LAYERS, palettes: PALETTES, camera, get eye() { return eye; }, get head() { return head; }, set head(h) { head = h; }, get hands() { return hands; }, set hands(h) { hands = h; }, cross, exitCross, pan, game, startRound, skins, get sound() { return sound; } };

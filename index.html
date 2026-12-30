@@ -11,6 +11,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="style.css">
+<link rel="preload" as="image" href="icons/ghost.webp">
 <script type="importmap">
 { "imports": {
   "three": "./vendor/three/three.module.js",
@@ -18,7 +19,7 @@
 } }
 </script>
 </head>
-<body>
+<body class="loading">
 <video id="cam" playsinline muted></video>
 <canvas id="gl"></canvas>
 
@@ -58,15 +59,15 @@
     <div class="g" data-g="ok"><span><img class="oksign" src="icons/tuneli.png" alt="OK"></span><i data-s="LAYER">STRATO</i></div>
     <div class="g" data-g="victory"><span>✌</span><i data-s="COLOUR">COLORE</i></div>
     <div class="g" data-g="rock"><span>🤘</span><i data-s="MODEL">OPERA</i></div>
-    <div class="g" data-g="fist"><span>✊</span>RESET</div>
+    <div class="g" data-g="reset"><span><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="#d8d8d8" stroke-width="2.6" stroke-linecap="square"><path d="M5 9a8 8 0 1 1-1 5"/><path d="M4 3v6h6"/></svg></span>RESET<br><small data-s="HANDS AWAY">VIA LE MANI</small></div>
   </div>
-  <div id="credit"><div class="logos"><a href="https://www.instagram.com/tuneli_touring_club/" target="_blank" rel="noopener"><img src="icons/tuneli.png" alt="Tuneli Touring Club" width="28" height="40"></a><a href="https://www.instagram.com/pixels_smoothies/" target="_blank" rel="noopener"><img src="icons/pixels_smoothies.png" alt="Pixels Smoothies" width="217" height="63"></a></div>
+  <div id="credit"><div class="logos"><a href="https://www.instagram.com/tuneli_touring_club/" target="_blank" rel="noopener"><img class="tuneli" src="icons/tuneli_logo.svg" alt="Tuneli Touring Club" width="259" height="200"></a><a href="https://www.instagram.com/pixels_smoothies/" target="_blank" rel="noopener"><img src="icons/pixels_smoothies.png" alt="Pixels Smoothies" width="217" height="63"></a></div>
     <span><i data-en="art">art</i> <a href="https://www.instagram.com/giga_rlt/" target="_blank" rel="noopener">@giga_rlt</a></span><span><i data-en="app">app</i> <a href="https://www.instagram.com/zen_for_tv/" target="_blank" rel="noopener">@zen_for_tv</a></span><span><i data-en="with">con</i> <a href="https://www.instagram.com/pixels_smoothies/" target="_blank" rel="noopener">@pixels_smoothies</a></span><span><i data-en="for">per</i> <a href="https://www.instagram.com/tuneli_touring_club/" target="_blank" rel="noopener">@tuneli_touring_club</a></span></div>
   <div id="toast"></div>
   <div id="ask" role="dialog" aria-labelledby="askT">
     <h2 id="askT" data-en="WANNA CROSS?">VUOI CROSSARE?</h2>
     <p data-en="This wall is yours now. Take a can and spray over it. Your paint stays here for the next time.">Questo muro ora è tuo. Prendi una bomboletta e spruzzaci sopra. La tua vernice resta qui per la prossima volta.</p>
-    <div><button data-act="crossyes" data-en="&lt;img class=&quot;oksign&quot; src=&quot;icons/tuneli.png&quot; alt=&quot;OK&quot;> YES, GIVE ME A CAN"><img class="oksign" src="icons/tuneli.png" alt="OK"> SÌ, DAMMI UNA BOMBOLETTA</button><button data-act="crossno" class="ghost" data-en="✊ NO, RESPECT">✊ NO, RISPETTO</button></div>
+    <div><button data-act="crossyes" data-en="&lt;img class=&quot;oksign&quot; src=&quot;icons/tuneli.png&quot; alt=&quot;OK&quot;> 👍 YES, GIVE ME A CAN"><img class="oksign" src="icons/tuneli.png" alt="OK"> 👍 SÌ, DAMMI UNA BOMBOLETTA</button><button data-act="crossno" class="ghost" data-en="🤘 NO, RESPECT">🤘 NO, RISPETTO</button></div>
   </div>
   <button id="btnArcade" class="aim" data-act="arcade" title="60 secondi (A)" data-t-en="60 seconds (A)"><b>▶ ARCADE</b><span data-en="60 seconds. Fill the rings.">60 secondi. Riempi i cerchi.</span></button>
   <button id="btnClean" class="aim" data-act="crossclean" title="Togli la tua vernice da questo muro (X)" data-t-en="Remove your paint from this wall (X)"><span id="lblClean" data-s="CLEAN WALL">PULISCI MURO</span></button>
@@ -97,6 +98,11 @@
     <p class="small">Font: BoldPixels, <a href="https://yukipixels.itch.io/boldpixels" target="_blank" rel="noopener">YukiPixels</a></p>
     <button class="ghost langlink" data-act="lang"><span data-en="ITALIANO">ENGLISH</span></button>
   </div>
+</div>
+
+<div id="load" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="loadText">
+  <div class="piece"><img src="icons/ghost.webp" alt="" width="1000" height="671"><div id="loadFill"><img src="icons/ghost.webp" alt="" width="1000" height="671"></div><div id="loadBeam"></div></div>
+  <p id="loadText">CARICO …</p>
 </div>
 
 <div id="drop" data-en="DROP A .GLB HERE">TRASCINA QUI UN .GLB</div>

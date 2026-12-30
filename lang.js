@@ -2,7 +2,7 @@
 // In the page: data-s="KEY" = a word from this list, data-en="..." = the English version of a longer Italian text.
 const IT = {
   ROTATE: 'RUOTA', ZOOM: 'ZOOM', MOVE: 'SPOSTA', TILT: 'INCLINA', HOLD: 'PRESA', LAYER: 'STRATO', COLOUR: 'COLORE', MODEL: 'OPERA', RESET: 'RESET',
-  BACK: 'INDIETRO', WALL: 'MURO', SPRAY: 'SPRAY', '2 HANDS': '2 MANI', GESTURES: 'GESTI', HEAD: 'TESTA', 'CAM BG': 'SFONDO CAM', AUDIO: 'AUDIO', ON: 'ON', OFF: 'OFF',
+  BACK: 'INDIETRO', WALL: 'MURO', SPRAY: 'SPRAY', '2 HANDS': '2 MANI', 'LOADING …': 'CARICO …', 'ALLOW THE CAMERA': 'CONSENTI LA WEBCAM', 'COULD NOT LOAD. RELOAD THE PAGE': 'NON SI CARICA. RICARICA LA PAGINA', 'HANDS AWAY': 'VIA LE MANI', GESTURES: 'GESTI', HEAD: 'TESTA', 'CAM BG': 'SFONDO CAM', AUDIO: 'AUDIO', ON: 'ON', OFF: 'OFF',
   SNAP: 'FOTO', CAN: 'BOMBOLETTA', CAP: 'CAP', NEXT: 'ALTRO', 'BACK TO PIECES': 'TORNA ALLE OPERE', 'CLEAN WALL': 'PULISCI MURO',
   REAL: 'REALE', MIRROR: 'SPECCHIO', CONTOUR: 'CONTORNO', POINTS: 'PUNTI', RELIEF: 'RILIEVO', PHOTO: 'FOTO',
   PURPLE: 'VIOLA', 'DARK BLUE NEON': 'NEON BLU NOTTE', 'RED N WHITE': 'ROSSO E BIANCO', 'ACID GREEN': 'VERDE ACIDO', 'BLACK N WHITE': 'BIANCO E NERO',
@@ -21,7 +21,7 @@ const IT = {
   'LOW LIGHT: CAMERA BOOST ON': 'POCA LUCE: WEBCAM POTENZIATA', 'starting camera …': 'avvio la webcam …',
   'Camera not available': 'Webcam non disponibile', 'You can still use mouse or touch.': 'Puoi comunque usare il mouse o le dita.',
   VERTS: 'VERTICI', YAW: 'ANGOLO', HAND: 'MANO', CAM: 'WEBCAM', FPS: 'FPS', MODE: 'MODO', BOOST: 'BOOST', SEARCHING: 'CERCO', LEFT: 'SX', RIGHT: 'DX',
-  PALM: 'PALMO', THUMB: 'POLLICE', VICTORY: 'VITTORIA', ROCK: 'ROCK', FIST: 'PUGNO', AIM: 'MIRA', NONE: 'NESSUNA', SPHERE: 'SFERA', POINT: 'INDICE', OTHER: 'ALTRO',
+  PALM: 'PALMO', THUMB: 'POLLICE', VICTORY: 'VITTORIA', ROCK: 'ROCK', FIST: 'RIPOSO', REST: 'RIPOSO', AIM: 'MIRA', NONE: 'NESSUNA', SPHERE: 'SFERA', POINT: 'INDICE', OTHER: 'ALTRO',
 };
 export const lang = { now: 'it' };
 export const t = (s) => (lang.now === 'it' ? IT[s] ?? s : s);

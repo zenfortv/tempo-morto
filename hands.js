@@ -1,11 +1,25 @@
 // Webcam hand tracking with MediaPipe Hand Landmarker, all on-device.
 // Turns 21 landmarks per hand into a few gestures + continuous values.
 import { FilesetResolver, HandLandmarker } from './vendor/mediapipe/vision_bundle.mjs';
+import { grab } from './load.js';
 
 const LINKS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
   [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+// the two big files (17 MB), downloaded once with real progress and shared with the head tracking
+let files = null;
+export function trackingFiles(onProgress) {
+  return files ||= (async () => {
+    const fileset = await FilesetResolver.forVisionTasks(new URL('./vendor/mediapipe/wasm', import.meta.url).href), task = new URL('./vendor/hand_landmarker.task', import.meta.url).href;
+    const W = 9.5e6, M = 7.82e6, p = [0, 0], tell = (i) => (v) => { p[i] = v; onProgress?.((p[0] * W + p[1] * M) / (W + M)); };
+    try {
+      const [wasm, model] = await Promise.all([grab(fileset.wasmBinaryPath, W, 'application/wasm', tell(0)), grab(task, M, 'application/octet-stream', tell(1))]);
+      return { fileset: { ...fileset, wasmBinaryPath: wasm }, model };
+    } catch (e) { files = null; throw e; }
+  })();
+}
 
 export class Hands {
   constructor(video, previewCanvas) {
@@ -20,9 +34,9 @@ export class Hands {
   }
 
   async init() {
-    const fileset = await FilesetResolver.forVisionTasks(new URL('./vendor/mediapipe/wasm', import.meta.url).href);
+    const { fileset, model } = await trackingFiles();
     const opts = (delegate) => ({
-      baseOptions: { modelAssetPath: new URL('./vendor/hand_landmarker.task', import.meta.url).href, delegate },
+      baseOptions: { modelAssetPath: model, delegate },
       runningMode: 'VIDEO', numHands: 2,
       minHandDetectionConfidence: 0.4, minHandPresenceConfidence: 0.4, minTrackingConfidence: 0.4,
     });
@@ -58,21 +72,23 @@ export class Hands {
   }
 
   // the Tuneli sign: thumb and index tips closed in a circle, the other fingers up. w = 3D landmarks when there are any
-  static circle(lm, w) {
+  static circle(lm, w, held) {
     const q = w || lm, d = (a, b) => Math.hypot(q[a].x - q[b].x, q[a].y - q[b].y, w ? q[a].z - q[b].z : 0);
-    return d(4, 8) < d(0, 9) * 0.36;
+    // the index must be bent: a flat or sideways hand also has the two tips close together
+    const straight = d(5, 8) / (d(5, 6) + d(6, 7) + d(7, 8) || 1); if (straight > (held ? 0.95 : 0.9)) return false;
+    return d(4, 8) < d(0, 9) * (held ? 0.6 : 0.47);      // nearly closed is enough, and once seen it may open a little
   }
 
-  static classify(lm, w) {
+  static classify(lm, w, held) {
     const size = dist(lm[0], lm[9]) || 1e-3;
     const ext = (tip, pip) => dist(lm[tip], lm[0]) > dist(lm[pip], lm[0]) * 1.12;
     const idx = ext(8, 6), mid = ext(12, 10), rng = ext(16, 14), pky = ext(20, 18);
     const thumbOut = dist(lm[4], lm[9]) > dist(lm[3], lm[9]) * 1.12 && dist(lm[4], lm[5]) > size * 0.55;
     const n = idx + mid + rng + pky;
-    if (mid && (rng || pky) && Hands.circle(lm, w)) return 'ok';
+    if (mid + rng + pky >= 2 && Hands.circle(lm, w, held)) return 'ok';
     if (n === 0) {
-      // thumbs up is not a sign any more (the circle took its place): don't take it for a fist = reset
-      if (thumbOut && lm[4].y < lm[3].y && lm[4].y < lm[5].y - size * 0.25) return 'other';
+      // thumbs up: only a second way to say yes to the spray question
+      if (thumbOut && lm[4].y < lm[3].y && lm[4].y < lm[5].y - size * 0.25) return 'thumb';
       return 'fist';
     }
     if (n === 4) return 'palm';
@@ -83,11 +99,11 @@ export class Hands {
   }
 
   // CROSSING mode: the hand holds a spray can. Three fingers closed around it; index up = aim, index bent on the cap = spray.
-  static classifyCross(lm, w) {
+  static classifyCross(lm, w, held) {
     const size = dist(lm[0], lm[9]) || 1e-3;
     const ext = (tip, pip) => dist(lm[tip], lm[0]) > dist(lm[pip], lm[0]) * 1.12;
     const idx = ext(8, 6), mid = ext(12, 10), rng = ext(16, 14), pky = ext(20, 18);
-    const s = Hands.classify(lm, w); if (s === 'ok' || s === 'rock') return s;      // back to the pieces / next wall
+    const s = Hands.classify(lm, w, held); if (s === 'ok' || s === 'rock') return s;      // back to the pieces / next wall
     if (!mid && !rng && !pky) return idx ? 'point' : 'spray';
     if (idx && mid && !rng && !pky) return 'victory';
     return 'other';
@@ -102,7 +118,7 @@ export class Hands {
       lm, world: res.worldLandmarks?.[i], size: dist(lm[0], lm[9]),
       side: res.handedness?.[i]?.[0]?.categoryName || 'Hand' + i,
     }));
-    for (const h of list) h.raw = this.crossing ? Hands.classifyCross(h.lm, h.world) : Hands.classify(h.lm, h.world);
+    for (const h of list) { const held = this.slots[h.side]?.gesture === 'ok'; h.raw = this.crossing ? Hands.classifyCross(h.lm, h.world, held) : Hands.classify(h.lm, h.world, held); }
     // SPHERE: two open hands = holding a big ball between them. Wins over every one-hand sign.
     if (list.length === 2 && list.every((h) => Hands.open(h.world, this.slots[h.side]?.gesture === 'sphere'))) { for (const h of list) h.raw = 'sphere'; this.ballAt = now; }
     else if (now - (this.ballAt ?? -1e9) < 700) for (const h of list) if (h.raw === 'palm') h.raw = 'other';      // one hand lost or leaving: not a sign

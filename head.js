@@ -1,6 +1,7 @@
 // Head tracking (MediaPipe face detector, on-device): where the viewer's eyes are, so the camera can look from there.
 // x, y = eye offset as a slope (sideways / distance), 0 = where the person was when tracking started; d = distance ratio (1 = same, <1 = closer)
-import { FilesetResolver, FaceDetector } from './vendor/mediapipe/vision_bundle.mjs';
+import { FaceDetector } from './vendor/mediapipe/vision_bundle.mjs';
+import { trackingFiles } from './hands.js';
 
 const LENS = 1.27;                      // width of the picture / distance for a normal webcam (about 65 degrees)
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -12,7 +13,7 @@ export class Head {
   get tracking() { return this.zero !== null && this.fresh; }
 
   async init() {
-    const fs = await FilesetResolver.forVisionTasks(new URL('./vendor/mediapipe/wasm', import.meta.url).href);
+    const fs = (await trackingFiles()).fileset;
     const opts = (delegate) => ({ baseOptions: { modelAssetPath: new URL('./vendor/blaze_face_short_range.tflite', import.meta.url).href, delegate },
       runningMode: 'VIDEO', minDetectionConfidence: 0.5 });
     try { this.det = await FaceDetector.createFromOptions(fs, opts('GPU')); }
