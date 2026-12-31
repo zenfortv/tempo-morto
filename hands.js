@@ -119,8 +119,12 @@ export class Hands {
       side: res.handedness?.[i]?.[0]?.categoryName || 'Hand' + i,
     }));
     for (const h of list) { const held = this.slots[h.side]?.gesture === 'ok'; h.raw = this.crossing ? Hands.classifyCross(h.lm, h.world, held) : Hands.classify(h.lm, h.world, held); }
-    // SPHERE: two open hands = holding a big ball between them. Wins over every one-hand sign.
-    if (list.length === 2 && list.every((h) => Hands.open(h.world, this.slots[h.side]?.gesture === 'sphere'))) { for (const h of list) h.raw = 'sphere'; this.ballAt = now; }
+    // SPHERE: two open hands = holding a big ball between them. Wins over the one-hand signs, unless exactly one hand keeps making a sign:
+    // 👌 and 🤘 for 0.2 s; ✌ for 0.5 s, because a hand on the ball seen from the side is often read as ✌ for a moment (tools/test_sign_ball.mjs).
+    const signs = list.length === 2 ? list.filter((h) => h.raw === 'ok' || h.raw === 'rock' || h.raw === 'victory') : [], one = signs.length === 1 ? signs[0] : null;
+    if (one) { if (this.lone !== one.raw || now - this.loneSeen > 150) { this.lone = one.raw; this.loneAt = now; } this.loneSeen = now; }
+    if (one && now - this.loneAt >= (one.raw === 'victory' ? 500 : 200)) { for (const h of list) if (h !== one) h.raw = 'other'; }
+    else if (list.length === 2 && list.every((h) => Hands.open(h.world, this.slots[h.side]?.gesture === 'sphere'))) { for (const h of list) h.raw = 'sphere'; this.ballAt = now; }
     else if (now - (this.ballAt ?? -1e9) < 700) for (const h of list) if (h.raw === 'palm') h.raw = 'other';      // one hand lost or leaving: not a sign
     // two hands can come back with the same label: keep the labels unique
     if (list.length === 2 && list[0].side === list[1].side) list[1].side = list[0].side === 'Left' ? 'Right' : 'Left';

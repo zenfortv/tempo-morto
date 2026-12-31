@@ -1,5 +1,5 @@
-// Loading screen: the first piece as a grey ghost, filled from left to right by the scan line while things really load.
-// Only transforms move, so it keeps running while the hand tracking keeps the page busy. The picture comes from tools/make_load_ghost.mjs
+// Loading screen: the first piece as a thin cloud of points; the scan line makes it dense from left to right while things really load.
+// Only transforms move, so it keeps running while the hand tracking keeps the page busy. The pictures come from tools/make_load_ghost.mjs
 import { t as tr } from './lang.js';
 const $ = (id) => document.getElementById(id), box = $('load'), fill = $('loadFill'), pic = fill.firstElementChild, beam = $('loadBeam');
 let at = 0, token = 0;
